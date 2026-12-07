@@ -8,8 +8,8 @@ Personal Claude Code plugin marketplace.
 |---|---|
 | **git** | `ship`, `build` |
 | **gh**, authenticated | `ship` |
-| **brd**, initialized (`brd init`) | `setup-milestone` |
-| **am** (agent-manager) | `afk`, and running the milestones `setup-milestone` creates |
+| **brd**, initialized (`brd init`) | `setup-milestone`, `feature` |
+| **am** (agent-manager) | `afk`, `feature --run`, and running the milestones `setup-milestone` creates |
 | **jq** | the auto-allow hook |
 | **superpowers** plugin | `setup-milestone` assumes a spec produced by `superpowers:brainstorming`; nothing enforces it |
 
@@ -46,6 +46,8 @@ Push changes to this repo, then in Claude Code:
 - `walkthrough` — /walkthrough, build a click-through artifact of a flow's screens and branches from the real code: path tabs, a mock stage, and a step card saying what the user sees and what happens behind the scenes
 - `mockup` — /mockup, draft a new or changed UI feature as an artifact that matches the existing app: built from the real source, new elements marked, and build notes naming the real components (builtins, primitives) to build each part with; `--backend` (synonym `--brainstorm`) to also propose the backend build (modules, persistence, routes, access, tests, alternatives)
 - `tree` — /tree, draw an ASCII containment/hierarchy tree of a class/module/domain-model's nesting
+- `feature` — /feature, a fixed chain of subagents from a description to an `am`-ready milestone: Fable writes the spec and plan, Opus creates the `brd` cards; `--run` also runs and watches it with `am`
+- `f` — /f, alias for /feature
 - `setup-milestone` — turns a spec into a `brd` milestone card with story and subtask cards, ready for `am` to run
 - `smoke` — /smoke, drive the app in Chrome: rebuild + smoke-test recent work (delivered mode), or stress-test one component/screen area from its actual code with a findings report + recommendation (component mode)
 

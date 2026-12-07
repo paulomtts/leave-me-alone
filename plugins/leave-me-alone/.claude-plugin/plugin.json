@@ -1,7 +1,7 @@
 {
   "name": "leave-me-alone",
-  "version": "5.0.0",
-  "description": "Personal Claude Code kit: skills for shipping, containers, smoke testing, explaining and mocking up code, delegating work, planning brd milestones and babysitting `am` runs, plus a PreToolUse hook that auto-allows the Bash patterns these routinely need.",
+  "version": "5.1.0",
+  "description": "Personal Claude Code kit: skills for shipping, containers, smoke testing, explaining and mocking up code, delegating work, taking a feature to a planned brd milestone and babysitting `am` runs, plus a PreToolUse hook that auto-allows the Bash patterns these routinely need.",
   "author": {
     "name": "Paulo",
     "email": "paulomtts@gmail.com"
