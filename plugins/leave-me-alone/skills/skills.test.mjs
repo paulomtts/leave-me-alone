@@ -61,3 +61,13 @@ test('setup-milestone keeps the judgment that is the actual product', () => {
   assert.doesNotMatch(source, /file-disjoint/i)
   assert.match(source, /Subtasks that ship no behavior/i)
 })
+
+test('feature keeps its fixed models and runs am only on --run', () => {
+  const source = read('feature')
+  assert.match(source, /model: "fable"/)
+  assert.match(source, /model: "opus"/)
+  assert.match(source, /leave-me-alone:setup-milestone/)
+  assert.match(source, /Without `--run`, stop here/)
+  assert.match(source, /Never `--allow-no-verification`/)
+  assert.match(read('f'), /leave-me-alone:feature/)
+})
