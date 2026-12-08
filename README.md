@@ -7,7 +7,7 @@ Personal Claude Code plugin marketplace.
 | | needed by |
 |---|---|
 | **git** | `ship`, `build` |
-| **gh**, authenticated | `ship` |
+| **gh**, authenticated | `ship`, `review-pr` |
 | **unlit**, the repository registered (`unlit init`) | `setup-milestone`, `feature`, `afk` |
 | **jq** | the auto-allow hook |
 | **superpowers** plugin | `setup-milestone` assumes a spec produced by `superpowers:brainstorming`; nothing enforces it |
@@ -40,6 +40,8 @@ Push changes to this repo, then in Claude Code:
 - `ship` — /ship, take a change all the way: commit, push, open a PR, watch CI (fixing failures), squash-merge, and cut a GitHub release; `--reinstall` also updates the locally installed plugin
 - `dispatch` — /dispatch, launch a subagent (Sonnet by default, or a model you name) to investigate and fix something
 - `d` — /d, alias for /dispatch
+- `review-pr` — /review-pr `<PR url> [--technical] [focus]`, explain what the PR (or its linked issue) sets out to achieve, then dispatch Opus to review it, skipping every topic other reviewers already raised
+- `r` — /r, alias for /review-pr
 - `interview` — /interview, ask the open questions in context via the option-picker UI, each explained simply with a recommended option
 - `explain` — /explain, business-view mental model (who / what / why it matters) with ASCII flowcharts and sequence diagrams; `--technical` for the code-architecture view
 - `walkthrough` — /walkthrough, build a click-through artifact of a flow's screens and branches from the real code: path tabs, a mock stage, and a step card saying what the user sees and what happens behind the scenes
