@@ -72,6 +72,18 @@ test('feature keeps its fixed models and runs unlit only on --run', () => {
   assert.match(read('f'), /leave-me-alone:feature/)
 })
 
+test('review-pr explains, reads every review, and dispatches Opus read-only', () => {
+  const source = read('review-pr')
+  assert.match(source, /leave-me-alone:explain/)
+  assert.match(source, /leave-me-alone:dispatch/)
+  assert.match(source, /model: "opus"/)
+  assert.match(source, /pulls\/<n>\/reviews/)
+  assert.match(source, /pulls\/<n>\/comments/)
+  assert.match(source, /resolved threads included/i)
+  assert.match(source, /Read-only/)
+  assert.match(read('r'), /leave-me-alone:review-pr/)
+})
+
 test('no skill still calls brd or am', () => {
   for (const name of ['afk', 'feature', 'f', 'setup-milestone', 'smoke']) {
     assert.doesNotMatch(read(name), /\bbrd\b|`am`|\bam (?:run|resume|status|watch|runs)\b/, name)
