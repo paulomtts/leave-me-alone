@@ -1,39 +1,39 @@
 ---
 name: afk
-description: Keep `am` (agent-manager) runs moving unattended while the developer is away from the keyboard and cannot make decisions. Watches the run event stream, and on every escalation diagnoses it, makes a judgement call to fix it, and resumes the run, never stopping to ask a question. Use when the user says "/afk", "I'm going AFK", "I'm stepping away", "I'll be away from my computer", "I'm heading to bed", "keep the runs going while I'm gone", or asks you to babysit/shepherd `am` runs while they are away.
+description: Keep `unlit` runs moving unattended while the developer is away from the keyboard and cannot make decisions. Watches the run event stream, and on every escalation diagnoses it, makes a judgement call to fix it, and resumes the run, never stopping to ask a question. Use when the user says "/afk", "I'm going AFK", "I'm stepping away", "I'll be away from my computer", "I'm heading to bed", "keep the runs going while I'm gone", or asks you to babysit/shepherd `unlit` runs while they are away.
 ---
 
 # afk
 
-The developer is away from the computer and cannot answer or make decisions until they are back. The work has to keep going without them: keep `am` runs moving, unblock escalations yourself, and leave a clear report for when they return.
+The developer is away from the computer and cannot answer or make decisions until they are back. The work has to keep going without them: keep `unlit` runs moving, unblock escalations yourself, and leave a clear report for when they return.
 
 ## Ground rules
 
 - **Never block on the developer.** Do not use `AskUserQuestion`, do not end a turn with a question, do not wait for approval. When unsure, pick the most conservative reasonable option, do it, and record the decision (and the alternative you rejected) in the report.
-- **Stay inside the safe zone.** Work on local branches and worktrees only. Never push, never merge into main/master, never force-push, never delete branches or data, never touch anything outside the repo and the `am` runs. If a fix would require any of that, park the escalation instead (see "Parking").
+- **Stay inside the safe zone.** Work on local branches and worktrees only. Never push, never merge into main/master, never force-push, never delete branches or data, never touch anything outside the repo and the `unlit` runs. If a fix would require any of that, park the escalation instead (see "Parking").
 - **Don't cheat the gates.** Never weaken, skip or delete tests, lint, or the `--verify` commands to make a run pass; never use `--allow-no-verification`. A fix must make the real gate pass.
 - **Reversible beats clever.** Prefer small, targeted fixes that are easy to review and revert.
 
 ## 1. Orient
 
-1. Find the runs to shepherd: those the user named, or else this repo's active ones (`am runs --pretty`, `am status <run-id> --pretty`).
-2. Determine the repo's `--verify` gate commands (from the original `am run`, the run's recorded suite via `am status`, the repo's docs or CI config). `am resume` needs `--verify` every time.
+1. Find the runs to shepherd: those the user named, or else this repo's active ones (`unlit runs --pretty`, `unlit status <run-id> --pretty`).
+2. Determine the repo's gate commands (`verify.commands` in `unlit.toml`, the run's recorded suite in `unlit status`, the repo's docs or CI config), so you can run them yourself while fixing.
 3. Create the report file at `~/.claude/afk/<repo-name>-<YYYY-MM-DD>.md` and append to it as you go (see "Report").
-4. Handle any run that is **already** escalated: `am events --escalations --project <repo> --pretty`.
+4. Handle any run that is **already** escalated: `unlit events --escalations --project <repo> --pretty`.
 
 ## 2. Watch
 
 Start the event stream as a background monitor, not a polling loop:
 
 ```
-am watch --all --follow --from-now
+unlit watch --all --follow --from-now
 ```
 
-Filter its JSON lines to events that need action: a run going `escalated`, `done` or `failed`, and a story `escalated` or `failed`. Ignore the rest, so each notification costs one short turn. Use `am runs` / `am status <run-id>` only for on-demand checks. If the stream dies, restart it with `--since-seq <last gseq seen>` so no event is lost.
+Filter its JSON lines to events that need action: a run going `escalated`, `done` or `failed`, and a story `escalated` or `failed`. Ignore the rest, so each notification costs one short turn. Use `unlit runs` / `unlit status <run-id>` only for on-demand checks. If the stream dies, restart it with `--since-seq <last gseq seen>` so no event is lost.
 
 ## 3. On an escalation
 
-1. **Diagnose.** Read why it escalated: `am status <run-id> --pretty`, `am events <run-id> --tail 30 --pretty`, `am logs <run-id> <card>` (add `--phase`/`--attempt` for the failing one). Find the root cause, not the symptom.
+1. **Diagnose.** Read why it escalated: `unlit status <run-id> --pretty`, `unlit events <run-id> --tail 30 --pretty`, `unlit logs <run-id> <card>` (add `--phase`/`--attempt` for the failing one). Find the root cause, not the symptom.
 2. **Decide.** Typical causes and the usual call:
    - *Failing verification / test / type / lint error*: fix the code in the card's worktree/branch, run the gate locally to confirm.
    - *Environment or tooling* (missing dependency, port conflict, stale container, lock file): fix the environment; do not alter project config unless that is the actual bug.
@@ -43,11 +43,11 @@ Filter its JSON lines to events that need action: a run going `escalated`, `done
 3. **Fix, then relaunch.** Commit the fix on the card's branch with a clear message, then continue the run:
 
    ```
-   am resume <run-id> --verify "<gate commands>"
+   unlit resume <run-id>
    ```
 
-   Always pass `--verify` on every resume: a resume without it records an empty suite, and a later `--verify` does not repair it. If a run was already started without `--verify`, the fix is `am reset <run-id>` plus a fresh `am run --milestone ... --verify ...` (progress on branches is kept; check what the run will redo first).
-4. **Verify the relaunch took.** Confirm the run left `escalated` (`am status`) and the stream shows progress before moving on.
+   A resume keeps the run's recorded suite; pass `--verify` (one per command) only to replace it with the repo's current gates. `resume` has no `--detach`: run it as a background task. A run that cannot be resumed is closed with `unlit reset <run-id>` and started again (progress on branches is kept; check what the run will redo first).
+4. **Verify the relaunch took.** Confirm the run left `escalated` (`unlit status`) and the stream shows progress before moving on.
 5. **Log it** in the report: run, card, what broke, root cause, what you changed, what you decided and why.
 
 ## Parking
@@ -57,7 +57,7 @@ Don't loop forever. Park an escalation instead of fixing it when:
 - the fix needs a forbidden action (push, merge to main, destructive change, credentials/secrets, spending money),
 - the cause is a genuine product decision that cannot be inferred safely.
 
-To park: leave the run escalated (or `am pause`/`am cancel` if it is still burning cycles), write what you learned and the options for the developer in the report, and **continue with the other runs**. Parking one run must never stop the others.
+To park: leave the run escalated (or `unlit pause`/`unlit cancel` if it is still burning cycles), write what you learned and the options for the developer in the report, and **continue with the other runs**. Parking one run must never stop the others.
 
 ## Finishing
 
@@ -77,8 +77,8 @@ End your final message with a short version of "Needs you" and the report path.
 ## Common mistakes
 
 - Asking the developer anything. They are away; decide, record, move on.
-- Polling `am runs` in a loop instead of the `am watch --all --follow --from-now` stream.
-- Resuming without `--verify`.
+- Polling `unlit runs` in a loop instead of the `unlit watch --all --follow --from-now` stream.
+- Changing a resumed run's `--verify` suite to one that checks less.
 - Making a run pass by loosening the gate instead of fixing the cause.
 - Retrying the same fix endlessly instead of parking after 3 failed attempts.
 - Letting one parked run stop work on the others.

@@ -41,19 +41,19 @@ allow() {
 # narrower rule than this one. Dropped rather than special-cased: a deferred
 # command costs a prompt, a wrongly-allowed one does not.
 #
-# The trailing `[^&|;$`()<>]*$` mirrors the brd rule below: it bounds what
+# The trailing `[^&|;$`()<>]*$` mirrors the unlit rule below: it bounds what
 # can follow a matched verb on the same line, so nothing can be chained,
 # substituted, or redirected after it.
 if grep -qE '^(git (status|log|diff|show|rev-parse|fetch|stash list|blame|describe)|gh (auth (status|refresh)|issue (list|view)|pr (list|view|checks)|project (list|view|item-list)|label list|repo view)|docker (compose (build|up|down|ps|logs)|ps)|ss -ltn|lsof -iTCP)( |$)[^&|;$`()<>]*$' <<<"$cmd"; then
   allow "leave-me-alone: read-only/lifecycle command"
 fi
 
-# --- brd: the local board -------------------------------------------------
+# --- unlit: the local board -------------------------------------------------
 # These subcommands read or write a local SQLite database: no network, nothing
 # outside the project's own board, so they are allowed rather than split by
 # read/write.
 #
-# `brd delete` is deliberately NOT in the list. It satisfies that same "local
+# `unlit delete` is deliberately NOT in the list, nor are `forget`, `purge` or the run commands. It satisfies that same "local
 # board only" test, and it is still different in kind: it is IRREVERSIBLE, and
 # `--cascade` takes a milestone's whole subtree with it. Nothing writes a board
 # snapshot automatically, so there is no file to restore
@@ -61,26 +61,26 @@ fi
 # decides this one too, just in the other direction — a prompt costs one
 # keystroke, a wrongly-allowed cascade costs the board.
 #
-# The list is an explicit enumeration rather than `brd <anything>` for the same
-# reason: a subcommand brd gains later lands DEFERRED by default, so the tool
+# The list is an explicit enumeration rather than `unlit <anything>` for the same
+# reason: a subcommand unlit gains later lands DEFERRED by default, so the tool
 # growing a destructive verb cannot silently widen a permission already
-# granted. The cost is editing this line when brd gains a benign subcommand.
+# granted. The cost is editing this line when unlit gains a benign subcommand.
 #
-# The `cd <dir> && ` prefix is matched explicitly because brd resolves its
+# The `cd <dir> && ` prefix is matched explicitly because unlit resolves its
 # project by walking up from the cwd, so callers pin the directory that way,
-# and every pattern in this file is ^-anchored — a bare `brd` rule would never
+# and every pattern in this file is ^-anchored — a bare `unlit` rule would never
 # match those commands.
 #
 # The prefix is deliberately narrow: no `;`, `&`, `|`, `$`, backtick, parens,
 # `<` or `>` inside the path or the trailing arguments, so it cannot become a
 # way to smuggle a second command — via chaining, command substitution, or
-# output/input redirection — through. This will also defer a legitimate brd
+# output/input redirection — through. This will also defer a legitimate unlit
 # argument that happens to contain one of these characters (e.g. a card title
 # with a literal `>` in it); that's the correct trade-off — a deferred command
 # costs the user a prompt, an over-matched one grants a permission they never
 # approved.
-if grep -qE '^(cd [^&|;$`()<>]+ && )?brd (init|prompt|projects|add|show|list|update|block|unblock|tree|next|import)( |$)[^&|;$`()<>]*$' <<<"$cmd"; then
-  allow "leave-me-alone: brd (local board, no network)"
+if grep -qE '^(cd [^&|;$`()<>]+ && )?unlit (init|prompt|projects|add|show|list|update|block|unblock|tree|next|import)( |$)[^&|;$`()<>]*$' <<<"$cmd"; then
+  allow "leave-me-alone: unlit (local board, no network)"
 fi
 
 # --- git merge/push/rebase, only when NOT targeting main/master ------------
