@@ -1,6 +1,6 @@
 ---
 name: f
-description: Alias for /feature. Use when the user types "/f" — same arguments, same behavior: Fable writes the spec and plan, Opus turns them into a `brd` milestone, and `--run` runs and watches it with `am`.
+description: Alias for /feature. Use when the user types "/f" — same arguments, same behavior: Fable writes the spec and plan, Opus turns them into an `unlit` milestone, and `--run` runs and watches it with `unlit`.
 ---
 
 # f

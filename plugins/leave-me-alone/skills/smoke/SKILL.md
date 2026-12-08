@@ -17,7 +17,7 @@ If the request fits neither clearly, ask.
 ## Steps
 
 1. **Scope.**
-   - *Delivered:* find what was just delivered. If the repo has a `brd` board, `brd list --status done` lists delivered cards; `git log`/`git diff` the matching branch against the target branch for what changed. The brd lookup is optional — without a board, or if the user names a branch, go straight to `git log`/`git diff` against the target branch. List concrete user-facing flows to exercise (page X loads, button Y does Z, form W validates).
+   - *Delivered:* find what was just delivered. If the repo has an `unlit` board, `unlit list --status done` lists delivered cards; `git log`/`git diff` the matching branch against the target branch for what changed. The board lookup is optional — without a board, or if the user names a branch, go straight to `git log`/`git diff` against the target branch. List concrete user-facing flows to exercise (page X loads, button Y does Z, form W validates).
    - *Component:* identify the exact component or screen area under test. Don't widen scope to "the whole page" unless asked; a focused pass finds more than a shallow sweep of everything.
    If scope is ambiguous, ask.
 

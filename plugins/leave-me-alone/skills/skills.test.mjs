@@ -26,16 +26,16 @@ test('setup-milestone describes the status model that actually ships', () => {
   assert.match(source, /verified and committed|local branch/i, 'does not describe local-only completion')
 })
 
-test('setup-milestone drives am, not the removed workflows', () => {
+test('setup-milestone drives unlit, not the removed workflows', () => {
   const source = read('setup-milestone')
-  assert.match(source, /am run --milestone .*--dry-run/)
+  assert.match(source, /unlit run --milestone .*--dry-run/)
   assert.doesNotMatch(source, /orchestrator|setup-project|task\.js|detect\.mjs/i)
 })
 
 const root = readFileSync(fileURLToPath(new URL('../../../README.md', import.meta.url)), 'utf8')
 
-test('the root README tells an operator to run brd init', () => {
-  assert.match(root, /brd init/)
+test('the root README tells an operator to run unlit init', () => {
+  assert.match(root, /unlit init/)
 })
 
 test('the root README no longer describes a board or a migration in flight', () => {
@@ -62,7 +62,7 @@ test('setup-milestone keeps the judgment that is the actual product', () => {
   assert.match(source, /Subtasks that ship no behavior/i)
 })
 
-test('feature keeps its fixed models and runs am only on --run', () => {
+test('feature keeps its fixed models and runs unlit only on --run', () => {
   const source = read('feature')
   assert.match(source, /model: "fable"/)
   assert.match(source, /model: "opus"/)
@@ -70,4 +70,10 @@ test('feature keeps its fixed models and runs am only on --run', () => {
   assert.match(source, /Without `--run`, stop here/)
   assert.match(source, /Never `--allow-no-verification`/)
   assert.match(read('f'), /leave-me-alone:feature/)
+})
+
+test('no skill still calls brd or am', () => {
+  for (const name of ['afk', 'feature', 'f', 'setup-milestone', 'smoke']) {
+    assert.doesNotMatch(read(name), /\bbrd\b|`am`|\bam (?:run|resume|status|watch|runs)\b/, name)
+  }
 })

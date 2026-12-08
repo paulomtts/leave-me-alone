@@ -8,8 +8,7 @@ Personal Claude Code plugin marketplace.
 |---|---|
 | **git** | `ship`, `build` |
 | **gh**, authenticated | `ship` |
-| **brd**, initialized (`brd init`) | `setup-milestone`, `feature` |
-| **am** (agent-manager) | `afk`, `feature --run`, and running the milestones `setup-milestone` creates |
+| **unlit**, the repository registered (`unlit init`) | `setup-milestone`, `feature`, `afk` |
 | **jq** | the auto-allow hook |
 | **superpowers** plugin | `setup-milestone` assumes a spec produced by `superpowers:brainstorming`; nothing enforces it |
 
@@ -36,7 +35,7 @@ Push changes to this repo, then in Claude Code:
 - `bench-prompt` — benchmark a prompt change with a repeated synthetic-input harness
 - `brief` — /brief, fast recap of conversation/task state, with a progress bar over the session's to-dos
 - `b` — /b, alias for /brief
-- `afk` — /afk, unattended away-from-keyboard mode for when you cannot make decisions: watch `am` runs, fix escalations by judgement call, resume, and leave a report for when you are back; never asks questions
+- `afk` — /afk, unattended away-from-keyboard mode for when you cannot make decisions: watch `unlit` runs, fix escalations by judgement call, resume, and leave a report for when you are back; never asks questions
 - `build` — rebuild worktree containers, dodging port conflicts
 - `ship` — /ship, take a change all the way: commit, push, open a PR, watch CI (fixing failures), squash-merge, and cut a GitHub release; `--reinstall` also updates the locally installed plugin
 - `dispatch` — /dispatch, launch a subagent (Sonnet by default, or a model you name) to investigate and fix something
@@ -46,9 +45,9 @@ Push changes to this repo, then in Claude Code:
 - `walkthrough` — /walkthrough, build a click-through artifact of a flow's screens and branches from the real code: path tabs, a mock stage, and a step card saying what the user sees and what happens behind the scenes
 - `mockup` — /mockup, draft a new or changed UI feature as an artifact that matches the existing app: built from the real source, new elements marked, and build notes naming the real components (builtins, primitives) to build each part with; `--backend` (synonym `--brainstorm`) to also propose the backend build (modules, persistence, routes, access, tests, alternatives)
 - `tree` — /tree, draw an ASCII containment/hierarchy tree of a class/module/domain-model's nesting
-- `feature` — /feature, a fixed chain of subagents from a description to an `am`-ready milestone: Fable writes the spec and plan, Opus creates the `brd` cards; `--run` also runs and watches it with `am`
+- `feature` — /feature, a fixed chain of subagents from a description to an `unlit`-ready milestone: Fable writes the spec and plan, Opus creates the `unlit` cards; `--run` also runs and watches it with `unlit`
 - `f` — /f, alias for /feature
-- `setup-milestone` — turns a spec into a `brd` milestone card with story and subtask cards, ready for `am` to run
+- `setup-milestone` — turns a spec into an `unlit` milestone card with story and subtask cards, ready to run
 - `smoke` — /smoke, drive the app in Chrome: rebuild + smoke-test recent work (delivered mode), or stress-test one component/screen area from its actual code with a findings report + recommendation (component mode)
 
 ## Auto-allow hook
@@ -67,7 +66,7 @@ or invoking the classifier:
   `git branch` and `git remote` are deliberately excluded — both have destructive forms
   (`git branch -D main`, `git remote add`) and this rule grants no argument checking beyond
   "nothing can be chained after the matched verb", so there's no safe way to half-admit them.
-- **`brd`**: the whole CLI (`init`, `add`, `show`, `list`, `update`, `block`, `unblock`, `tree`, `next`,
+- **`unlit`**: the board commands (`init`, `add`, `show`, `list`, `update`, `block`, `unblock`, `tree`, `next`,
   `import`, …), including a `cd <dir> &&` prefix — it only ever touches the local board, so there's no
   read/write split to make.
 - **git merge/push/rebase and `gh pr merge`** — allowed *only* when the target branch is not `main`/`master`.
