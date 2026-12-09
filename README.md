@@ -42,6 +42,8 @@ Push changes to this repo, then in Claude Code:
 - `d` — /d, alias for /dispatch
 - `review-pr` — /review-pr `<PR url> [--technical] [focus]`, explain what the PR (or its linked issue) sets out to achieve, then dispatch Opus to review it, skipping every topic other reviewers already raised
 - `r` — /r, alias for /review-pr
+- `simple-english` — /simple-english, write every reply, Slack answer, Jira text and PR title and body in ASD-STE100 Simplified Technical English: short active sentences, one word per meaning, plain everyday words
+- `s` — /s, alias for /simple-english
 - `interview` — /interview, ask the open questions in context via the option-picker UI, each explained simply with a recommended option
 - `explain` — /explain, business-view mental model (who / what / why it matters) with ASCII flowcharts and sequence diagrams; `--technical` for the code-architecture view
 - `walkthrough` — /walkthrough, build a click-through artifact of a flow's screens and branches from the real code: path tabs, a mock stage, and a step card saying what the user sees and what happens behind the scenes
