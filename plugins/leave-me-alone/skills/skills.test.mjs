@@ -89,3 +89,13 @@ test('no skill still calls brd or am', () => {
     assert.doesNotMatch(read(name), /\bbrd\b|`am`|\bam (?:run|resume|status|watch|runs)\b/, name)
   }
 })
+
+test('simple-english keeps its STE rules and s points at it', () => {
+  const source = read('simple-english')
+  assert.match(source, /^name: simple-english$/m)
+  assert.match(source, /ASD-STE100/)
+  assert.match(source, /active voice/i)
+  assert.match(source, /25 is the hard ceiling/)
+  assert.doesNotMatch(source, /`\/ste`/)
+  assert.match(read('s'), /leave-me-alone:simple-english/)
+})
