@@ -28,6 +28,7 @@ Launch `Agent({ model: "fable", subagent_type: "general-purpose", ... })`. It st
 - the description, verbatim, plus every decision, constraint and finding from this conversation that bears on it;
 - read the repo's own instructions and the code the feature touches before designing;
 - write a spec (scope, the shape of the solution, decisions and why, what is out of scope) and an implementation plan (ordered, testable tasks; follow `superpowers:writing-plans` if it is installed), where the repo keeps them, else `docs/superpowers/specs/<date>-<slug>-design.md` and `docs/superpowers/plans/<date>-<slug>.md`;
+- size every task so an `unlit` agent finishes each step of its card (explore, spec, plan, implement, review) well inside the 30-minute step limit: as a guide, at most about ten files, about 700 lines of tests to move, and one sitting; split a bigger task into several, each leaving the gates green;
 - commit both to a local branch `docs/<slug>-spec` through a temporary worktree (force-add if the folder is ignored), without touching the checked-out branch, and remove the worktree. `unlit` works in fresh worktrees that cannot see untracked files;
 - change no application code, push nothing;
 - it cannot ask anyone: for each open question, choose the recommended answer, write the spec on that basis and list the question;
@@ -41,6 +42,7 @@ Launch `Agent({ model: "opus", subagent_type: "general-purpose", ... })` with:
 
 - the branch and paths from step 1, and how to read them (`git show docs/<slug>-spec:<path>`);
 - invoke the `leave-me-alone:setup-milestone` skill and follow it as written, dry run included;
+- one plan task becomes one subtask card at most: split a task too big for the 30-minute step limit into several subtask cards, each green on its own, as the skill's sizing says; never merge two plan tasks into one card;
 - every card description stands alone: its constraints, what is out of scope, and the `git show` command for the spec;
 - create cards only: no application code, no `unlit run` without `--dry-run`, push nothing;
 - report the milestone id, `unlit tree <id>`, the dry run, the `--branch-prefix` it chose, and the verification commands the repo documents.

@@ -47,7 +47,9 @@ Each subtask becomes one worktree, one branch, and one Review pass that must gat
 
 For a **behavior-changing** subtask, add: you can list its tests *before* any code exists. If you cannot, it is too big or too vague.
 
-**Too big** — the title needs "and"; it spans layers (schema + route + UI); its plan would run past ~10 steps; you cannot name its tests without designing first.
+**Every step fits well inside 30 minutes.** `unlit` stops an agent step (explore, spec, plan, implement, review) at 30 minutes, and a step that needs that long means the card is too big. Split any task bigger than that — as a guide, more than about ten files, more than about 700 lines of tests to move, or more than one sitting — into several subtasks, each green on its own. Never merge two plan tasks into one card.
+
+**Too big** — the title needs "and"; it spans layers (schema + route + UI); its plan would run past ~10 steps; one of its steps could need 30 minutes; you cannot name its tests without designing first.
 
 **Too small** — it is a rename or a move, or its diff would be pure noise. Fold it into the subtask whose deliverable it serves.
 
@@ -95,8 +97,8 @@ Two consequences, both load-bearing:
 **Chain every subtask with `--blocked-by <previous subtask id>`.** Order comes from the `blocked_by`
 edges between sibling cards, not from the title — chain a story's subtasks in sequence (subtask 2
 `--blocked-by` subtask 1, subtask 3 `--blocked-by` subtask 2, …) so the board states the order.
-`unlit run` and its dry run refuse a milestone whose subtasks are not one chain (`CardShapeError`),
-as they refuse a card at the wrong level. Ordinal-looking title prefixes (`11.1 `, `L2.3.1 `, `1.2 `) are
+`unlit check` names each unchained subtask, and `unlit run` and its dry run refuse the same milestone
+(`CardShapeError`), as they refuse a card at the wrong level. Ordinal-looking title prefixes (`11.1 `, `L2.3.1 `, `1.2 `) are
 optional decoration now — nothing parses them.
 
 **Do not reorder subtasks once their branches exist.** Reordering re-points the bases, so branches created against the old geometry no longer sit on their stack parent — they build from the wrong parent. Nothing detects this and halts on your behalf; a reordered run will keep going, stacked on the wrong branch, unless you catch it yourself. If you must reorder, expect to re-stack the branches by hand.
@@ -164,7 +166,13 @@ What would make this breakdown wrong: putting 7d8e9f0a in level 0 (it would root
    unlit block <BLOCKED_STORY_ID> --by <BLOCKER_STORY_ID>
    ```
    Derive the edges from what each story needs from another (apply the per-edge test in "What `blocked_by` means"), then **write down the DAG you intended** — the next step checks the board against it.
-6. **Verify** — read the tree back and compare it to what you intended:
+6. **Verify** — first the mechanical half:
+   ```bash
+   unlit check <milestone id>
+   ```
+   Exit 0 means every story's subtasks are one chain, every card is at its level and nothing cycles. A
+   refusal names each card to fix: fix the board and repeat until it passes. Then the half the tool cannot
+   do: read the tree back and compare it to what you intended:
    ```bash
    unlit tree <milestone id>
    ```
@@ -173,7 +181,7 @@ What would make this breakdown wrong: putting 7d8e9f0a in level 0 (it would root
    ```bash
    unlit run --milestone "<card id or title substring>" --branch-prefix m12 --dry-run --pretty
    ```
-   A refusal of type `CardShapeError` names every story whose subtasks are not one chain and every card at the wrong level: fix the board and run the dry run again. `--branch-prefix` is required, and must stay the same for the milestone's whole life. Run it from the repo, or pass `--repo-dir`. Check each subtask's `base`: it should be the previous subtask's branch, and each story's first subtask should build on its blocker's tip, its merged base (two or more blockers), or the base branch if unblocked. If that is wrong, the breakdown is wrong — fix the board.
+   A refusal of type `CardShapeError` is the one step 6's `unlit check` gives: fix the board there and run the dry run again. `--branch-prefix` is required, and must stay the same for the milestone's whole life. Run it from the repo, or pass `--repo-dir`. Check each subtask's `base`: it should be the previous subtask's branch, and each story's first subtask should build on its blocker's tip, its merged base (two or more blockers), or the base branch if unblocked. If that is wrong, the breakdown is wrong — fix the board.
 
 ## Gotchas
 
@@ -189,6 +197,8 @@ What would make this breakdown wrong: putting 7d8e9f0a in level 0 (it would root
 | Folding in a docs/config/refactor card because "it has no tests" | That rule is for behavior-changing subtasks only. Judge these on their own terms — see "Subtasks that ship no behavior". |
 | A docs card written from the spec | It must read the actual implementation, which means it has to sit *after* that work in the stack. Name the files to read in its body. |
 | Expecting the run to merge anything | It does not. Each story becomes a stack of committed local branches. A subtask's card reaches `done` when it is verified and committed to its local branch — nothing is pushed. `unlit`'s Integrate phase merges all stories into one local branch; a human then runs `git merge <that branch>` into `main`/`master` themselves. |
-| Subtasks not chained with `--blocked-by` | The run is refused (`CardShapeError`). Chain every story's subtasks in one sequence. |
+| Two plan tasks merged into one card, or a card one sitting cannot finish | A step runs into the 30-minute limit and the run escalates. One plan task per card at most; split a big one into several green subtasks. |
+| Subtasks not chained with `--blocked-by` | `unlit check` names each one, and the run is refused (`CardShapeError`). Chain every story's subtasks in one sequence. |
+| Running one card with `unlit run --card` | It drives a subtask only: a story, or a card below a subtask, is refused (`CardShapeError`). |
 | Reordering subtasks after their branches exist | The bases are derived from order, so reordering re-points them and the existing branches sit on the wrong parent. Fix by re-stacking by hand or don't reorder. |
 | Changing `branchPrefix` between runs of the same milestone | Branch names are derived from it, so the run looks for branches at a new address. Nothing detects work done under the old prefix — it reads as unstarted and gets re-dispatched onto a fresh branch. Only a re-run with the original prefix avoids this; `branchPrefix` must stay constant for a milestone's whole lifetime. |

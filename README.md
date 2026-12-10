@@ -8,7 +8,7 @@ Personal Claude Code plugin marketplace.
 |---|---|
 | **git** | `ship`, `build` |
 | **gh**, authenticated | `ship`, `review-pr` |
-| **unlit**, the repository registered (`unlit init`) | `setup-milestone`, `feature`, `afk` |
+| **unlit** 0.2.0 or later, the repository registered (`unlit init`) | `setup-milestone`, `feature`, `afk` |
 | **jq** | the auto-allow hook |
 | **superpowers** plugin | `setup-milestone` assumes a spec produced by `superpowers:brainstorming`; nothing enforces it |
 

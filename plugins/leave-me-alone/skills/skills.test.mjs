@@ -72,6 +72,18 @@ test('feature keeps its fixed models and runs unlit only on --run', () => {
   assert.match(read('f'), /leave-me-alone:feature/)
 })
 
+test('setup-milestone checks the board with unlit check', () => {
+  assert.match(read('setup-milestone'), /unlit check <milestone id>/)
+})
+
+test('the card-cutting skills size cards to the 30-minute step limit', () => {
+  for (const name of ['setup-milestone', 'feature']) {
+    const source = read(name)
+    assert.match(source, /30-minute|30 minutes/, `${name} lost the step limit`)
+    assert.match(source, /never merge two plan tasks into one card/i, `${name} lost the no-merge rule`)
+  }
+})
+
 test('review-pr explains, reads every review, and dispatches Opus read-only', () => {
   const source = read('review-pr')
   assert.match(source, /leave-me-alone:explain/)
