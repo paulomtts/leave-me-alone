@@ -47,7 +47,9 @@ Each subtask becomes one worktree, one branch, and one Review pass that must gat
 
 For a **behavior-changing** subtask, add: you can list its tests *before* any code exists. If you cannot, it is too big or too vague.
 
-**Too big** — the title needs "and"; it spans layers (schema + route + UI); its plan would run past ~10 steps; you cannot name its tests without designing first.
+**Every step fits well inside 30 minutes.** `unlit` stops an agent step (explore, spec, plan, implement, review) at 30 minutes, and a step that needs that long means the card is too big. Split any task bigger than that — as a guide, more than about ten files, more than about 700 lines of tests to move, or more than one sitting — into several subtasks, each green on its own. Never merge two plan tasks into one card.
+
+**Too big** — the title needs "and"; it spans layers (schema + route + UI); its plan would run past ~10 steps; one of its steps could need 30 minutes; you cannot name its tests without designing first.
 
 **Too small** — it is a rename or a move, or its diff would be pure noise. Fold it into the subtask whose deliverable it serves.
 
@@ -195,6 +197,7 @@ What would make this breakdown wrong: putting 7d8e9f0a in level 0 (it would root
 | Folding in a docs/config/refactor card because "it has no tests" | That rule is for behavior-changing subtasks only. Judge these on their own terms — see "Subtasks that ship no behavior". |
 | A docs card written from the spec | It must read the actual implementation, which means it has to sit *after* that work in the stack. Name the files to read in its body. |
 | Expecting the run to merge anything | It does not. Each story becomes a stack of committed local branches. A subtask's card reaches `done` when it is verified and committed to its local branch — nothing is pushed. `unlit`'s Integrate phase merges all stories into one local branch; a human then runs `git merge <that branch>` into `main`/`master` themselves. |
+| Two plan tasks merged into one card, or a card one sitting cannot finish | A step runs into the 30-minute limit and the run escalates. One plan task per card at most; split a big one into several green subtasks. |
 | Subtasks not chained with `--blocked-by` | `unlit check` names each one, and the run is refused (`CardShapeError`). Chain every story's subtasks in one sequence. |
 | Running one card with `unlit run --card` | It drives a subtask only: a story, or a card below a subtask, is refused (`CardShapeError`). |
 | Reordering subtasks after their branches exist | The bases are derived from order, so reordering re-points them and the existing branches sit on the wrong parent. Fix by re-stacking by hand or don't reorder. |
