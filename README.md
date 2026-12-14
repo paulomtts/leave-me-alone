@@ -42,7 +42,7 @@ Push changes to this repo, then in Claude Code:
 - `d` — /d, alias for /dispatch
 - `review-pr` — /review-pr `<PR url> [--technical] [focus]`, explain what the PR (or its linked issue) sets out to achieve, then dispatch Opus to review it, skipping every topic other reviewers already raised
 - `r` — /r, alias for /review-pr
-- `simple-english` — /simple-english, write every reply, Slack answer, Jira text and PR title and body in ASD-STE100 Simplified Technical English: short active sentences, one word per meaning, plain everyday words
+- `simple-english` — /simple-english, plain English in the spirit of ASD-STE100 for documents, chat replies, Slack answers, Jira text and PR titles and bodies: short active sentences, one word per meaning, no AI slop. Strict mode for full STE vocabulary, CHECK mode to report violations by rule number; stays on for the rest of the session
 - `s` — /s, alias for /simple-english
 - `interview` — /interview, ask the open questions in context via the option-picker UI, each explained simply with a recommended option
 - `explain` — /explain, business-view mental model (who / what / why it matters) with ASCII flowcharts and sequence diagrams; `--technical` for the code-architecture view

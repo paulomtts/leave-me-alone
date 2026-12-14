@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const read = name => readFileSync(fileURLToPath(new URL(`./${name}/SKILL.md`, import.meta.url)), 'utf8')
@@ -107,7 +107,24 @@ test('simple-english keeps its STE rules and s points at it', () => {
   assert.match(source, /^name: simple-english$/m)
   assert.match(source, /ASD-STE100/)
   assert.match(source, /active voice/i)
-  assert.match(source, /25 is the hard ceiling/)
+  assert.match(source, /20 words per sentence/)
+  assert.match(source, /25 words per sentence/)
+  assert.match(source, /prose by default/i)
+  assert.doesNotMatch(source, /prefer lists/i, 'contradicts prose by default')
+  assert.match(source, /Slack/)
+  assert.match(source, /Jira/)
+  assert.match(source, /gh pr create/)
   assert.doesNotMatch(source, /`\/ste`/)
   assert.match(read('s'), /leave-me-alone:simple-english/)
+  assert.doesNotMatch(read('s'), /—/)
+})
+
+test('simple-english ships every reference it names, by relative path', () => {
+  const source = read('simple-english')
+  const named = [...new Set(source.match(/references\/[\w-]+\.md/g))]
+  assert.equal(named.length, 4)
+  for (const ref of named) {
+    assert.ok(existsSync(fileURLToPath(new URL(`./simple-english/${ref}`, import.meta.url))), ref)
+  }
+  assert.doesNotMatch(source, /\/Users\/|~\/\.|\.cursor\/skills/)
 })
