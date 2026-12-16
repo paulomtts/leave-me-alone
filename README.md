@@ -48,6 +48,8 @@ Push changes to this repo, then in Claude Code:
 - `explain` — /explain, business-view mental model (who / what / why it matters) with ASCII flowcharts and sequence diagrams; `--technical` for the code-architecture view
 - `walkthrough` — /walkthrough, build a click-through artifact of a flow's screens and branches from the real code: path tabs, a mock stage, and a step card saying what the user sees and what happens behind the scenes
 - `mockup` — /mockup, draft a new or changed UI feature as an artifact that matches the existing app: built from the real source, new elements marked, and build notes naming the real components (builtins, primitives) to build each part with; `--backend` (synonym `--brainstorm`) to also propose the backend build (modules, persistence, routes, access, tests, alternatives)
+- `sketch` — /sketch, a fast, loose, visual brainstorm page built from a shipped template: a few drawn scenes, invented sample content, and a closing list of open questions; no source audit, badges or build notes (use /mockup for those)
+- `sk` — /sk, alias for /sketch
 - `tree` — /tree, draw an ASCII containment/hierarchy tree of a class/module/domain-model's nesting
 - `feature` — /feature, a fixed chain of subagents from a description to an `unlit`-ready milestone: Fable writes the spec and plan, Opus creates the `unlit` cards; `--run` also runs and watches it with `unlit`
 - `f` — /f, alias for /feature
