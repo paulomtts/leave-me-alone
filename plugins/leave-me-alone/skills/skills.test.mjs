@@ -128,3 +128,26 @@ test('simple-english ships every reference it names, by relative path', () => {
   }
   assert.doesNotMatch(source, /\/Users\/|~\/\.|\.cursor\/skills/)
 })
+
+test('sketch ships its template, stays light, and sk points at it', () => {
+  const source = read('sketch')
+  assert.match(source, /^name: sketch$/m)
+  assert.match(source, /template\.html/)
+  assert.match(source, /TEMPLATE: replace/)
+  assert.match(source, /Things to chew on/)
+  assert.match(source, /\/mockup/)
+  assert.match(source, /nothing (?:on it )?is (?:a )?decided|nothing here is a decision/i)
+  assert.doesNotMatch(source, /\bbuild notes\b[^.]*\bevery\b/i, 'sketch must not require build notes')
+  assert.match(read('sk'), /leave-me-alone:sketch/)
+  assert.doesNotMatch(source, /\/Users\/|~\/\.|\.cursor\/skills/)
+})
+
+test('the sketch template keeps the chrome the skill tells the author to keep', () => {
+  const template = readFileSync(fileURLToPath(new URL('./sketch/template.html', import.meta.url)), 'utf8')
+  for (const needle of ['class="topbar"', 'id="tb-theme"', 'id="rail"', 'section data-nav', 'Things to chew on',
+    'prefers-color-scheme:dark', 'data-theme="dark"', 'data-edges']) {
+    assert.ok(template.includes(needle), `template lost ${needle}`)
+  }
+  assert.ok((template.match(/TEMPLATE: replace/g) || []).length >= 3)
+  assert.doesNotMatch(template, /Nomica|Contratos/, 'template carries source-project content')
+})
