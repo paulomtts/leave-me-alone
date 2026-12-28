@@ -1,5 +1,5 @@
 <!--
-  Replay player: plays one real run as an animated sequence diagram.
+  Replay player: plays one real run as an animated sequence diagram, as a flowchart, or as both with a switch.
   TEMPLATE: replace three places, and nothing else:
     1. the <title> just below (same text as REPLAY.title);
     2. optional: the design tokens, between "DESIGN TOKENS" and "END OF DESIGN TOKENS";
@@ -178,6 +178,39 @@ button,select{font:inherit;color:inherit}
 @keyframes growr{from{clip-path:inset(-10px 0 -10px 100%)}to{clip-path:inset(-10px 0 -10px -10px)}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 
+/* flowchart. Every box and arrow is drawn from the start; the ones the run has not reached are dim. */
+.fn .sh{fill:var(--surface-card);stroke:var(--border-default);stroke-width:1.3;transition:fill .25s,stroke .25s}
+.fn .nt,.fn .ns{text-anchor:middle;fill:var(--text-muted)}
+.fn .nt{font:600 13px var(--font-sans)}
+.fn .ns{font:400 11.5px var(--font-sans)}
+.fn{cursor:pointer}
+.cap-key svg{flex:none;pointer-events:none}
+.fn:hover .sh{fill:var(--surface-hover)}
+.fn.never .sh{stroke-dasharray:3 4;stroke:var(--border-strong)}
+.fn.plan .sh{stroke:var(--danger)}
+.fn.past .sh,.fn.now .sh{stroke:var(--accent)}
+.fn.past .nt,.fn.now .nt{fill:var(--text-body)}
+.fn.now .sh{stroke-width:3;fill:var(--accent-soft)}
+.fn:focus-visible{outline:none}
+.fn:focus-visible .sh{stroke:var(--accent);stroke-width:3;stroke-dasharray:none}
+.fe .eg{fill:none;stroke:var(--border-strong);stroke-width:1.3}
+.fe .eh{fill:none;stroke:transparent;stroke-width:14}
+.fe.can{cursor:pointer}
+.fe.past .eg{stroke:var(--accent);stroke-width:2}
+.fe.now .eg{stroke:var(--accent);stroke-width:3.2}
+.ah-i{fill:var(--border-strong)}
+.el{font:600 12px var(--font-sans);fill:var(--text-muted)}
+.el.on{fill:var(--accent)}
+.vc rect{fill:var(--accent);stroke:var(--surface-card);stroke-width:2}
+.vc text{font:700 11px var(--font-mono);fill:var(--text-on-accent);text-anchor:middle}
+.dot{fill:var(--accent);stroke:var(--surface-card);stroke-width:2}
+.gone{flex:1 0 100%}
+.peek{border:1px dashed var(--border-strong);border-radius:var(--r-md);padding:8px 12px;margin:0;font-size:13px}
+.visits{display:flex;flex-wrap:wrap;gap:6px}
+.visits button{border:1px solid var(--border-default);background:var(--surface-card);border-radius:var(--r-sm);padding:1px 8px;font:600 12px var(--font-mono);cursor:pointer}
+.visits button:hover{background:var(--surface-hover)}
+.visits button[aria-current]{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent)}
+
 /* detail panel */
 .panel{background:var(--surface-card);border:1px solid var(--border-default);border-radius:var(--r-lg);min-width:0;position:sticky;top:calc(var(--stuck) + 10px);max-height:calc(100vh - var(--stuck) - 24px);overflow:auto;overscroll-behavior:contain;padding:16px 16px 18px;display:flex;flex-direction:column;gap:14px;overflow-wrap:anywhere}
 .panel>*{flex:none}
@@ -240,6 +273,7 @@ summary{cursor:pointer;font-weight:600;font-size:13px}
   <select class="spd" id="speed"><option value="0.5"></option><option value="1" selected>1x</option><option value="2">2x</option></select>
   <span class="cnt" id="count"></span><span class="vh" id="say" aria-live="polite"></span>
   <div class="scrubw"><input class="scrub" id="scrub" type="range" min="0" max="1" step="1" value="0"><div class="ticks" id="ticks" aria-hidden="true"></div></div>
+  <div class="tabs" role="tablist" id="views" hidden></div>
   <p class="nowline" id="nowline" aria-hidden="true"></p>
   <p class="hint" id="hint"></p>
 </div>
@@ -277,7 +311,18 @@ summary{cursor:pointer;font-weight:600;font-size:13px}
      kinds         the word shown for each kind of participant. Change the words to fit the system. Keep all five keys, used or not:
                    person, code, data, ai, external.
      words         optional: translations of the fixed labels. The keys are in WORDS, at the top of the engine.
+     views         optional: which pictures the page has, and which one opens first: ['sequence'], ['flow'] or both in either order.
+                   Left out, the page has a sequence view if there are participants, and a flowchart if there is a flow.
+     flow          optional: the flowchart. One picture for all the scenarios. Steps say where they are in it with box and arrow.
+       boxes       3 to 20 (aim for 6 to 14): { id, col, row, name, sub (optional second line), kind }
+                     col, row   the place in the grid, from 1. At most 5 columns; 2 or 3 fit a phone. The main route goes down column 1.
+                     kind       step (default), decision (a question; two or three arrows leave it), start or end
+                     unused     a sentence: why no scenario reaches this box. Needed on every box that no scenario reaches.
+                     planned    a sentence, in place of unused: the box is not built yet.
+       arrows      { from, to, label, id }. The page finds the way around the boxes. Every arrow out of a decision needs a label
+                   ("yes", "no, try again"). The id is 'from>to' when left out; give one only when two arrows join the same boxes.
      participants  3 to 9, left to right in the order they first act. The names wrap; one or two words read best.
+                   With only a flowchart they are optional.
                      { id, name, sub (optional second line), kind }
      scenarios     1 to 3. One scenario shows no tabs. The first one opens first.
        id          short id
@@ -288,17 +333,22 @@ summary{cursor:pointer;font-weight:600;font-size:13px}
          splitTag  where the times of the steps come from (a tag)
          waiting   optional list of phase names to colour, for example the ones that wait for another system
          note      optional sentence next to the bar: what the coloured parts mean
-       steps       5 to 25 (aim for 8 to 20), in the order they happened
-         from, to  participant ids. The same id twice draws a step that a participant does on its own.
+       steps       5 to 25 (aim for 8 to 20), in the order they happened. With a flow, 3 is enough.
+         from, to  participant ids. The same id twice draws a step that a participant does on its own. Not needed with only a flowchart.
+         box       with a flow: the id of the box where the step happens. Several steps can share a box. When the run comes back
+                   to a box, the box shows how often. The arrow from the box before lights up on its own.
+         arrow     with a flow, optional: the arrow id, or the list of arrow ids, that the run follows in this step. Needed when the step
+                   passes through a box without stopping (['check>full', 'full>wait']; that box gets a reconstructed ring) or when two arrows join the same boxes.
+                   A step with an arrow and no box happens on the arrow.
          kind      call    a request or a message (default)
                    answer  a result that comes back
                    refuse  a refusal, an error or a decline. Point it back at whoever has to react
                    save    something is written
                    ok      a success that comes back
-         phase     name of the part of the run. The steps of one phase follow each other.
-         at        seconds from the start, as a number. Needed on every step when the scenario has a time.
+         phase     name of the part of the run. The steps of one phase follow each other. Optional with only a flowchart and no time.
+         at        when the step starts, in seconds from the start of the run, as a number. If the log prints when work ends, use the line before. Needed on every step when the scenario has a time.
          tag       where the step itself comes from: recorded, reconstructed, code, planned or partly
-         label     the text on the arrow. It wraps. Aim for 40 characters or fewer.
+         label     the text on the arrow of the sequence view. It wraps. Aim for 40 characters or fewer.
          title     heading of the detail panel: a short sentence
          who       optional id of the participant that does the work. Left out, it is the "from" one.
          takes     { text, tag }: how long it took. Leave it out when nobody knows.
@@ -319,7 +369,7 @@ var REPLAY = {
   title: 'Order payment replay',
   chips: ['Example shop', 'one order'],
   heading: 'One online order, from the button to the receipt',
-  intro: 'A customer pays for a basket. The bank declines the first card, and the shop lets the customer try another one. Each arrow is one message between the parts of the shop. The panel says what goes in, what the step does, what comes out and why it matters.',
+  intro: 'A customer pays for a basket. The bank declines the first card, and the shop lets the customer try another one. The first picture shows the messages between the parts of the shop. The flowchart shows the decisions, and the way each order took. The panel says what goes in, what the step does, what comes out and why it matters.',
   footnote: 'In a real page, this line says where the evidence is: which log, which table, which trace. It also says what nobody recorded.',
   tags: {
     recorded: { name: 'Recorded', means: 'stored during the run' },
@@ -336,81 +386,102 @@ var REPLAY = {
     { id: 'db', name: 'Order database', kind: 'data' },
     { id: 'bank', name: 'Payment provider', kind: 'external' }
   ],
+  flow: {
+    boxes: [
+      { id: 'place', col: 1, row: 1, kind: 'start', name: 'Customer places the order' },
+      { id: 'check', col: 1, row: 2, kind: 'decision', name: 'Prices and stock right?' },
+      { id: 'refuse', col: 2, row: 2, kind: 'end', name: 'Refuse the order', unused: 'Both baskets had the right total and nothing was sold out.' },
+      { id: 'save', col: 1, row: 3, name: 'Save the order', sub: 'waiting for payment' },
+      { id: 'charge', col: 1, row: 4, name: 'Charge the card', sub: 'payment provider' },
+      { id: 'approved', col: 1, row: 5, kind: 'decision', name: 'Approved?' },
+      { id: 'left', col: 2, row: 5, kind: 'decision', name: 'Fewer than 3 cards tried?' },
+      { id: 'another', col: 2, row: 4, name: 'Ask for another card', sub: 'order and stock stay' },
+      { id: 'cancel', col: 2, row: 6, kind: 'end', name: 'Cancel the order', unused: 'Nobody ran out of cards in these two runs.' },
+      { id: 'paid', col: 1, row: 6, name: 'Mark the order as paid' },
+      { id: 'receipt', col: 1, row: 7, kind: 'end', name: 'Show the receipt' }
+    ],
+    arrows: [
+      { from: 'place', to: 'check' }, { from: 'check', to: 'save', label: 'yes' }, { from: 'check', to: 'refuse', label: 'no' },
+      { from: 'save', to: 'charge' }, { from: 'charge', to: 'approved' }, { from: 'approved', to: 'paid', label: 'yes' },
+      { from: 'approved', to: 'left', label: 'no' }, { from: 'left', to: 'another', label: 'yes' }, { from: 'left', to: 'cancel', label: 'no' },
+      { from: 'another', to: 'charge' }, { from: 'paid', to: 'receipt' }
+    ]
+  },
   scenarios: [
     {
       id: 'retry', tab: 'Declined, then paid, 48 s',
       time: { total: 48.2, totalTag: 'recorded', splitTag: 'reconstructed', waiting: ['Charge the card', 'Try again'], note: 'Coloured parts wait for the payment provider or the customer.' },
       steps: [
-        { from: 'customer', to: 'page', kind: 'call', phase: 'Place the order', at: 0, tag: 'recorded',
+        { box: 'place', from: 'customer', to: 'page', kind: 'call', phase: 'Place the order', at: 0, tag: 'recorded',
           label: 'Clicks "Pay now"', title: 'The customer clicks "Pay now"',
           in: [{ tag: 'recorded', head: 'The basket', facts: [['Items', '2'], ['Total', '$64.00']] }],
           does: [{ text: 'The page locks the button and sends the order. A second click does nothing.' }],
           out: [{ text: 'One request to the shop server.' }],
           why: 'The locked button is the first guard against paying twice.',
           hood: [{ where: 'web/checkout.js', what: 'onPay', note: 'Disables the button.' }] },
-        { from: 'page', to: 'shop', kind: 'call', phase: 'Place the order', at: 0.1, tag: 'recorded',
+        { box: 'place', from: 'page', to: 'shop', kind: 'call', phase: 'Place the order', at: 0.1, tag: 'recorded',
           label: 'Create order, with a one-time key', title: 'The page asks for an order',
           takes: { text: 'About 0.1 s', tag: 'reconstructed' },
           in: [{ tag: 'recorded', head: 'As written in the request log', facts: [['Route', 'POST /orders'], ['Items', '2']] }],
           does: [{ text: 'The request carries a **one-time key**. If the same key comes twice, the shop returns the first order.' }],
           why: 'A lost connection can send the request twice. The key keeps it at one order.',
           hood: [{ where: 'server/orders.py', what: 'create_order, IDEMPOTENCY_TTL', note: 'The key is kept for one day.' }] },
-        { from: 'shop', to: 'shop', kind: 'call', phase: 'Place the order', at: 0.2, tag: 'code',
+        { box: 'check', from: 'shop', to: 'shop', kind: 'call', phase: 'Place the order', at: 0.2, tag: 'code',
           label: 'Check prices and stock again', title: 'The server does not trust the page',
           takes: { text: 'A few milliseconds', tag: 'reconstructed' },
           in: [{ text: 'The items and the total that the page sent.' }],
           does: [{ tag: 'code', head: 'The rule', list: ['Read every price again from the catalogue.', 'Refuse the order if the total is different.', 'Refuse it if an item is sold out.'] }],
           out: [{ tag: 'reconstructed', text: 'The check passed. The next step could not run without it.' }],
           why: 'Anyone can change the numbers in a browser. Only the server decides the price.' },
-        { from: 'shop', to: 'db', kind: 'save', phase: 'Place the order', at: 0.3, tag: 'recorded',
+        { box: 'save', from: 'shop', to: 'db', kind: 'save', phase: 'Place the order', at: 0.3, tag: 'recorded',
           label: 'Save the order as "waiting for payment"', title: 'The order is saved before any money moves',
           in: [{ text: 'The checked order.' }],
           does: [{ text: 'One row for the order and one per item, in a single transaction. The stock is held for 15 minutes.' }],
           out: [{ tag: 'recorded', head: 'The row', facts: [['Status', 'waiting for payment'], ['Total', '$64.00']] }],
           why: 'If anything fails after this point, there is an order to come back to.',
           hood: [{ where: 'table orders', what: 'status, total, held_until', note: '' }] },
-        { from: 'shop', to: 'bank', kind: 'call', phase: 'Charge the card', at: 0.4, tag: 'recorded',
+        { box: 'charge', from: 'shop', to: 'bank', kind: 'call', phase: 'Charge the card', at: 0.4, tag: 'recorded',
           label: 'Charge $64.00', title: 'The shop asks the provider to charge the card',
           takes: { text: '1.9 s until the answer', tag: 'recorded' },
           in: [{ tag: 'recorded', head: 'What was sent', facts: [['Amount', '$64.00'], ['Card', 'a token, never the number']] }],
           does: [{ text: 'The provider talks to the bank that issued the card.' }],
           why: 'This is the slowest part of the run that the shop starts, and the shop does not control it.' },
-        { from: 'bank', to: 'shop', kind: 'refuse', phase: 'Charge the card', at: 2.3, tag: 'recorded',
+        { box: 'approved', from: 'bank', to: 'shop', kind: 'refuse', phase: 'Charge the card', at: 2.3, tag: 'recorded',
           label: 'Declined: not enough funds', title: 'The bank says no',
           does: [{ text: 'The bank refuses. No money moves.' }],
           out: [{ tag: 'recorded', head: 'The answer', facts: [['Result', 'declined'], ['Reason', 'insufficient_funds']] }],
           why: 'A decline is a normal answer, not a crash. The order stays open.' },
-        { from: 'shop', to: 'page', kind: 'refuse', phase: 'Try again', at: 2.4, tag: 'partly',
+        { box: 'another', arrow: ['approved>left', 'left>another'], from: 'shop', to: 'page', kind: 'refuse', phase: 'Try again', at: 2.4, tag: 'partly',
           label: 'Not paid: ask for another card', title: 'The customer gets a second chance',
           in: [{ tag: 'recorded', head: 'Reason received', chips: ['insufficient_funds'] }],
           does: [{ tag: 'code', head: 'The rule', text: 'After a decline the customer may try up to three cards. The order and the held stock stay.' }],
           out: [{ tag: 'reconstructed', head: 'What the page showed (worked out from the text file)', quote: 'Your card was declined. You have not been charged. Try another card.' },
                 { tag: 'planned', text: 'Offer to pay in parts after a decline.' }],
           why: 'The message says that no money was taken. That is the first thing the customer wants to know.' },
-        { from: 'customer', to: 'page', kind: 'call', phase: 'Try again', at: 44.8, tag: 'recorded',
+        { box: 'another', from: 'customer', to: 'page', kind: 'call', phase: 'Try again', at: 44.8, tag: 'recorded',
           label: 'Enters another card', title: 'The customer tries another card',
           takes: { text: '42 s to find another card', tag: 'reconstructed' },
           in: [{ tag: 'recorded', head: 'The second try', facts: [['Try', '2 of 3']] }],
           does: [{ text: 'The page sends the new card token for the **same** order.' }],
           out: [{ text: 'A second charge for the order that already exists.' }],
           why: 'Most of the 48 seconds are here. The system was idle.' },
-        { from: 'shop', to: 'bank', kind: 'call', phase: 'Charge again', at: 45, tag: 'recorded',
+        { box: 'charge', from: 'shop', to: 'bank', kind: 'call', phase: 'Charge again', at: 45, tag: 'recorded',
           label: 'Charge $64.00, second try', title: 'The shop charges the new card',
           takes: { text: '2.7 s until the answer', tag: 'recorded' },
           in: [{ tag: 'recorded', facts: [['Amount', '$64.00'], ['Try', '2']] }],
           does: [{ text: 'The same call as before, with the new card token.' }],
           why: 'The amount comes from the saved order, so it cannot change between tries.' },
-        { from: 'bank', to: 'shop', kind: 'ok', phase: 'Charge again', at: 47.7, tag: 'recorded',
+        { box: 'approved', from: 'bank', to: 'shop', kind: 'ok', phase: 'Charge again', at: 47.7, tag: 'recorded',
           label: 'Approved', title: 'The bank approves the charge',
           does: [{ text: 'The provider reserves the money and returns a payment reference.' }],
           out: [{ tag: 'recorded', head: 'The answer', facts: [['Result', 'approved']] }],
           why: 'From this moment, the shop owes the customer an order.' },
-        { from: 'shop', to: 'db', kind: 'save', phase: 'Finish', at: 47.8, tag: 'recorded',
+        { box: 'paid', from: 'shop', to: 'db', kind: 'save', phase: 'Finish', at: 47.8, tag: 'recorded',
           label: 'Mark the order as paid', title: 'The order becomes paid',
           does: [{ text: 'The status and the payment reference are saved together, and the held stock becomes sold stock.' }],
           out: [{ tag: 'recorded', facts: [['Status', 'paid'], ['Tries', '2']] }],
           why: 'The warehouse reads this row. Without it, a paid order never ships.' },
-        { from: 'shop', to: 'customer', kind: 'ok', phase: 'Finish', at: 48.2, tag: 'recorded',
+        { box: 'receipt', from: 'shop', to: 'customer', kind: 'ok', phase: 'Finish', at: 48.2, tag: 'recorded',
           label: 'Receipt', title: 'The customer sees the receipt',
           does: [{ text: 'The page shows the receipt, and the shop puts an email in the sending queue.' }],
           out: [{ tag: 'recorded', head: 'Subject of the email', quote: 'Thank you, your order is on its way' }],
@@ -421,25 +492,25 @@ var REPLAY = {
       id: 'first', tab: 'Paid at once, 2.6 s',
       time: { total: 2.6, totalTag: 'recorded', splitTag: 'reconstructed', waiting: ['Charge the card'], note: 'The coloured part waits for the payment provider.' },
       steps: [
-        { from: 'customer', to: 'page', phase: 'Place the order', at: 0, tag: 'recorded', label: 'Clicks "Pay now"', title: 'The customer clicks "Pay now"',
+        { box: 'place', from: 'customer', to: 'page', phase: 'Place the order', at: 0, tag: 'recorded', label: 'Clicks "Pay now"', title: 'The customer clicks "Pay now"',
           in: [{ tag: 'recorded', head: 'The basket', facts: [['Items', '1'], ['Total', '$18.00']] }],
           does: [{ text: 'The same start as in the other run.' }], out: [{ text: 'One request to the shop server.' }],
           why: 'Compare the two runs: the first four steps are the same.' },
-        { from: 'page', to: 'shop', phase: 'Place the order', at: 0.1, tag: 'recorded', label: 'Create order', title: 'The page asks for an order',
+        { box: 'place', from: 'page', to: 'shop', phase: 'Place the order', at: 0.1, tag: 'recorded', label: 'Create order', title: 'The page asks for an order',
           in: [{ tag: 'recorded', facts: [['Route', 'POST /orders'], ['Items', '1']] }],
           does: [{ text: 'The server checks prices and stock again.' }], out: [{ text: 'A checked order.' }],
           why: 'The server decides the price, not the page.' },
-        { from: 'shop', to: 'db', kind: 'save', phase: 'Place the order', at: 0.3, tag: 'recorded', label: 'Save the order', title: 'The order is saved',
+        { box: 'save', arrow: ['place>check', 'check>save'], from: 'shop', to: 'db', kind: 'save', phase: 'Place the order', at: 0.3, tag: 'recorded', label: 'Save the order', title: 'The order is saved',
           in: [{ text: 'The checked order.' }], does: [{ text: 'One transaction, as before.' }],
           out: [{ tag: 'recorded', facts: [['Status', 'waiting for payment']] }], why: 'The order exists before any money moves.' },
-        { from: 'shop', to: 'bank', phase: 'Charge the card', at: 0.4, tag: 'recorded', label: 'Charge $18.00', title: 'The shop charges the card',
+        { box: 'charge', from: 'shop', to: 'bank', phase: 'Charge the card', at: 0.4, tag: 'recorded', label: 'Charge $18.00', title: 'The shop charges the card',
           takes: { text: '1.8 s until the answer', tag: 'recorded' },
           in: [{ tag: 'recorded', facts: [['Amount', '$18.00']] }], does: [{ text: 'The provider talks to the bank.' }],
           why: 'This is most of the waiting time.' },
-        { from: 'bank', to: 'shop', kind: 'ok', phase: 'Charge the card', at: 2.2, tag: 'recorded', label: 'Approved', title: 'The bank approves',
+        { box: 'approved', from: 'bank', to: 'shop', kind: 'ok', phase: 'Charge the card', at: 2.2, tag: 'recorded', label: 'Approved', title: 'The bank approves',
           does: [{ text: 'The provider reserves the money.' }],
           out: [{ tag: 'recorded', facts: [['Result', 'approved']] }], why: 'No second try is needed.' },
-        { from: 'shop', to: 'customer', kind: 'ok', phase: 'Finish', at: 2.6, tag: 'recorded', label: 'Receipt', title: 'The customer sees the receipt',
+        { box: 'receipt', arrow: ['approved>paid', 'paid>receipt'], from: 'shop', to: 'customer', kind: 'ok', phase: 'Finish', at: 2.6, tag: 'recorded', label: 'Receipt', title: 'The customer sees the receipt',
           does: [{ text: 'The order is marked as paid and the receipt is shown.' }],
           out: [{ tag: 'recorded', facts: [['Status', 'paid'], ['Tries', '1']] }], why: 'The run without the decline is 18 times shorter, and almost all of the difference is the customer looking for a card.' }
       ]
@@ -459,8 +530,13 @@ var WORDS={play:'Play',pause:'Pause',replay:'Replay',restart:'Restart',prev:'Pre
  who:'Who',howLong:'How long',goesIn:'Goes in',does:'What it does',comesOut:'Comes out',why:'Why it matters',hood:'Under the hood',details:'Step details',
  now:'Now',about:'about',at:'at',of:'of',total:'Total',split:'Time of each step',
  keyRecorded:'filled number: recorded',keyReconstructed:'dashed ring: reconstructed',keyPartly:'solid ring: part recorded',keyCode:'grey ring: from the code',keyPlanned:'red dashed ring: planned',
+ viewSequence:'Messages',viewFlow:'Flowchart',view:'Picture',box:'Box',visits:'Steps here',
+ hintFlow:'Press Play or Space to watch it run. Left and right arrows move one step, Home goes back to the start. Click a box to see its step; click it again for the next time the run was there.',
+ keyDecision:'a decision',keyEnd:'start or end',keyPath:'the way so far',keyIdle:'not taken',keyCount:'how often the run came here',keyNever:'no run came here',keyPlannedBox:'not built yet',
+ notHere:'This run does not come to this box.',elsewhere:'Another run does:',notYet:'planned',
  keyAnswer:'dashed arrow: an answer',keyRefuse:'red arrow: a refusal',keySave:'green arrow: saved or succeeded',
  example:'Example: this run is invented. It shows how the player works.'};
+var SHAPES=['step','decision','start','end'];
 var KINDS=['person','code','data','ai','external'],TAGS=['recorded','reconstructed','code','planned','partly'],MOVES=['call','answer','refuse','save','ok'];
 var d=document,root=d.documentElement,R=window.REPLAY;
 var $=function(i){return d.getElementById(i)};
@@ -476,6 +552,80 @@ function showProblems(list){
   if(window.console)console.error('replay data: '+list.join(' | '));
 }
 
+/* ---------- the views, and the way of each run through the flowchart ---------- */
+var F=R&&R.flow&&typeof R.flow==='object'?R.flow:null,BX=(F&&F.boxes)||[],AR=(F&&F.arrows)||[],VIEWS=[],boxAt={},arrowAt={};
+if(R)VIEWS=Array.isArray(R.views)&&R.views.length?R.views.filter(function(v){return v==='sequence'||v==='flow'}):[].concat((R.participants||[]).length||!F?['sequence']:[],F?['flow']:[]);
+var hasSeq=VIEWS.indexOf('sequence')>-1,hasFlow=!!F&&VIEWS.indexOf('flow')>-1;
+function own(o,k){return Object.prototype.hasOwnProperty.call(o,k)}
+function arrowId(a){return a.id||a.from+'>'+a.to}
+BX.forEach(function(b,i){if(!own(boxAt,b.id))boxAt[b.id]=i});
+AR.forEach(function(a,i){if(!own(arrowAt,arrowId(a)))arrowAt[arrowId(a)]=i});
+/* For each step: the box it is in (-1 on an arrow), the arrows it follows, the boxes it enters. */
+function trace(st,bad){
+  var pos=-1,inside=true;
+  return st.map(function(x,i){
+    function no(m){bad('step '+(i+1)+': '+m)}
+    var t={box:-1,arrows:[],enter:[]},ids=[].concat(x.arrow||[]),to=-1;
+    if(!x.box&&!ids.length){no('it has no box and no arrow, so the flowchart cannot show it');t.box=inside?pos:-1;return t}
+    if(x.box){if(own(boxAt,x.box))to=boxAt[x.box];else no('box "'+x.box+'" is not in the flow')}
+    if(!ids.length&&to>-1&&pos>-1&&to!==pos){
+      var c=AR.map(function(a,j){return j}).filter(function(j){return AR[j].from===BX[pos].id&&AR[j].to===x.box});
+      if(c.length===1)ids=[arrowId(AR[c[0]])];
+      else no(c.length?'two arrows go from "'+BX[pos].id+'" to "'+x.box+'": name one in arrow':'no arrow goes from "'+BX[pos].id+'" to "'+x.box+'": add the arrow, or list the arrows it follows in arrow');
+      if(!c.length)inside=true;
+    }
+    if(ids.length){
+      if(!inside&&pos>-1)t.enter.push(pos);
+      ids.forEach(function(id,k){
+        if(!own(arrowAt,id)){no('arrow "'+id+'" is not in the flow');return}
+        var j=arrowAt[id],a=boxAt[AR[j].from],z=boxAt[AR[j].to];
+        if(a===undefined||z===undefined)return;
+        if(pos>-1&&a!==pos)no('arrow "'+id+'" starts at "'+AR[j].from+'", but the run is at "'+BX[pos].id+'"');
+        if(pos<0)t.enter.push(a);
+        t.arrows.push(j);pos=z;inside=k<ids.length-1||!!x.box;
+        if(inside)t.enter.push(z);
+      });
+      if(to>-1&&pos>-1&&to!==pos){no('its arrows end at "'+BX[pos].id+'", but its box is "'+x.box+'"');pos=to}
+    }else if(to>-1){if(to!==pos||!inside)t.enter.push(to);pos=to;inside=true}
+    t.box=x.box?to:-1;
+    return t;
+  });
+}
+var ways=[];
+function checkFlow(bad){
+  var cell={},ids={},reached={};
+  if(!F){bad('views asks for a flowchart, but there is no flow');return}
+  if(BX.length<3||BX.length>20)bad('flow: there are '+BX.length+' boxes, use 3 to 20');
+  BX.forEach(function(b){
+    var w='box "'+b.id+'": ',k=b.col+','+b.row;
+    if(!b.id||!b.name)bad('a box has no id or no name');
+    if(own(ids,b.id))bad('box id "'+b.id+'" is used twice');ids[b.id]=1;
+    if(b.kind&&SHAPES.indexOf(b.kind)<0)bad(w+'unknown kind "'+b.kind+'"');
+    if(!(b.col>=1&&b.col<=5&&b.col%1===0)||!(b.row>=1&&b.row<=30&&b.row%1===0))bad(w+'col must be a whole number from 1 to 5, and row from 1');
+    else if(cell[k])bad(w+'it is in the same place as "'+cell[k]+'"');else cell[k]=b.id;
+  });
+  ids={};
+  AR.forEach(function(a){
+    var id=arrowId(a);
+    ['from','to'].forEach(function(k){if(!own(boxAt,a[k]))bad('arrow "'+id+'": '+k+' "'+a[k]+'" is not a box')});
+    if(a.from===a.to)bad('arrow "'+id+'" goes back to its own box: put the thing that is repeated in a second box');
+    if(own(ids,id))bad('arrow id "'+id+'" is used twice: give each one an id');ids[id]=1;
+  });
+  BX.forEach(function(b){
+    var o=AR.filter(function(a){return a.from===b.id});
+    if(b.kind==='decision'&&o.length<2)bad('box "'+b.id+'": a decision needs two or more arrows out');
+    if(b.kind==='end'&&o.length)bad('box "'+b.id+'": an arrow leaves an end');
+    if(b.kind!=='end'&&!o.length)bad('box "'+b.id+'": no arrow leaves it. Add one, or make it an end');
+    if(o.length>1)o.forEach(function(a){if(!a.label)bad('arrow "'+arrowId(a)+'" has no label, and other arrows leave the same box')});
+  });
+  (R.scenarios||[]).forEach(function(s){trace(s.steps||[],function(m){bad(s.id+' '+m)}).forEach(function(t){t.enter.forEach(function(i){reached[i]=s.id})})});
+  BX.forEach(function(b,i){
+    var why=b.unused||b.planned;
+    if(!reached[i]&&!why)bad('box "'+b.id+'": no scenario reaches it. Say why in unused (or planned), or remove it');
+    if(reached[i]&&why)bad('box "'+b.id+'" is marked '+(b.unused?'unused':'planned')+', but '+reached[i]+' reaches it');
+  });
+}
+
 /* ---------- check the data ---------- */
 function check(){
   var out=[],P={};
@@ -483,16 +633,17 @@ function check(){
   if(!R||typeof R!=='object')return ['The data block did not load. It has a syntax error: open the browser console to see the line.'];
   ['title','heading','intro','footnote'].forEach(function(k){if(!R[k])bad(k+' is missing')});
   TAGS.forEach(function(t){if(!R.tags||!R.tags[t]||!R.tags[t].name)bad('tags.'+t+'.name is missing')});
-  KINDS.forEach(function(k){if(!R.kinds||!R.kinds[k])bad('kinds.'+k+' is missing')});
+  (R.views||[]).forEach(function(v){if(v!=='sequence'&&v!=='flow')bad('views: unknown view "'+v+'"')});
+  if(hasSeq||(R.participants||[]).length)KINDS.forEach(function(k){if(!R.kinds||!R.kinds[k])bad('kinds.'+k+' is missing')});
   var ps=R.participants||[],ss=R.scenarios||[];
-  if(ps.length<3||ps.length>9)bad('participants: there are '+ps.length+', use 3 to 9');
+  if(hasSeq&&(ps.length<3||ps.length>9))bad('participants: there are '+ps.length+', use 3 to 9');
   ps.forEach(function(p){if(!p.id||!p.name)bad('a participant has no id or no name');if(P[p.id])bad('participant id "'+p.id+'" is used twice');P[p.id]=1;if(KINDS.indexOf(p.kind)<0)bad('participant "'+p.id+'": unknown kind "'+p.kind+'"')});
   if(!ss.length||ss.length>3)bad('scenarios: there are '+ss.length+', use 1 to 3');
-  ps.forEach(function(p){if(!ss.some(function(s){return (s.steps||[]).some(function(x){return x.from===p.id||x.to===p.id})}))bad('participant "'+p.id+'" is in no step: remove it')});
+  if(hasSeq)ps.forEach(function(p){if(!ss.some(function(s){return (s.steps||[]).some(function(x){return x.from===p.id||x.to===p.id})}))bad('participant "'+p.id+'" is in no step: remove it')});
   ss.forEach(function(s){
     var st=s.steps||[],last=-1,seenPh={},prevPh=null;
     if(!s.id||(ss.length>1&&!s.tab))bad('a scenario has no id or no tab');
-    if(st.length<5||st.length>25)bad(s.id+': there are '+st.length+' steps, use 5 to 25');
+    if(st.length<(F?3:5)||st.length>25)bad(s.id+': there are '+st.length+' steps, use '+(F?3:5)+' to 25');
     if(s.time){
       if(!(s.time.total>0))bad(s.id+': time.total must be a number of seconds');
       ['totalTag','splitTag'].forEach(function(k){if(TAGS.indexOf(s.time[k])<0)bad(s.id+': time.'+k+' is not a tag')});
@@ -500,12 +651,12 @@ function check(){
     }
     st.forEach(function(x,i){
       var w=s.id+' step '+(i+1)+': ',recorded=false;
-      ['from','to'].forEach(function(k){if(!P[x[k]])bad(w+k+' "'+x[k]+'" is not a participant')});
+      if(hasSeq)['from','to'].forEach(function(k){if(!P[x[k]])bad(w+k+' "'+x[k]+'" is not a participant')});
       if(x.who&&!P[x.who])bad(w+'who "'+x.who+'" is not a participant');
       if(x.kind&&MOVES.indexOf(x.kind)<0)bad(w+'unknown kind "'+x.kind+'"');
       if(TAGS.indexOf(x.tag)<0)bad(w+'unknown tag "'+x.tag+'"');
-      ['label','title','phase','why'].forEach(function(k){if(!x[k])bad(w+k+' is missing')});
-      if(x.phase!==prevPh){if(seenPh[x.phase])bad(w+'the phase "'+x.phase+'" comes back after another one: give it another name');seenPh[x.phase]=1;prevPh=x.phase}
+      ['title','why'].concat(hasSeq?['label']:[],hasSeq||s.time?['phase']:[]).forEach(function(k){if(!x[k])bad(w+k+' is missing')});
+      if(x.phase&&x.phase!==prevPh){if(seenPh[x.phase])bad(w+'the phase "'+x.phase+'" comes back after another one: give it another name');seenPh[x.phase]=1;prevPh=x.phase}
       if(s.time){if(typeof x.at!=='number')bad(w+'at is missing');else{if(x.at<last)bad(w+'at goes back in time');if(x.at>s.time.total)bad(w+'at is after the total');last=x.at}}
       if(x.takes&&(!x.takes.text||TAGS.indexOf(x.takes.tag)<0))bad(w+'takes needs a text and a tag');
       ['in','does','out'].forEach(function(k){
@@ -519,15 +670,17 @@ function check(){
       if((x.tag==='recorded'||x.tag==='partly')&&!recorded)bad(w+'it is tagged '+x.tag+', but no block shows what was recorded');
     });
   });
+  if(F||VIEWS.indexOf('flow')>-1)checkFlow(bad);
   return out;
 }
 var problems=check();
 showProblems(problems);
-if(!R||!R.participants||!R.participants.length||!R.scenarios||!R.scenarios.length||R.scenarios.some(function(s){return !s.steps||!s.steps.length})){$('stage').hidden=true;window.__replay={problems:problems};return}
+if(!R||!VIEWS.length||(hasSeq&&!(R.participants||[]).length)||(VIEWS.indexOf('flow')>-1&&!BX.length)||!R.scenarios||!R.scenarios.length||R.scenarios.some(function(s){return !s.steps||!s.steps.length})){$('stage').hidden=true;window.__replay={problems:problems};return}
 
 /* ---------- fixed text ---------- */
 Object.keys(R.words||{}).forEach(function(k){WORDS[k]=R.words[k]});
-var W_=WORDS,LL=R.participants,laneOf={};
+var W_=WORDS,LL=R.participants||[],laneOf={},view=VIEWS[0];
+if(hasFlow)ways=R.scenarios.map(function(s){return trace(s.steps,function(){})});
 LL.forEach(function(p,i){laneOf[p.id]=i});
 function lane(id){return laneOf[id]===undefined?0:laneOf[id]}
 function tagName(t){return (R.tags&&R.tags[t]&&R.tags[t].name)||t||'?'}
@@ -543,15 +696,26 @@ R.scenarios.forEach(function(s){
   if(s.time){usedTags[s.time.totalTag]=usedTags[s.time.splitTag]=1}
   s.steps.forEach(function(x){usedStep[x.tag]=usedTags[x.tag]=1;usedMoves[x.kind||'call']=1;if(x.takes)usedTags[x.takes.tag]=1;
     [].concat(x['in']||[],x.does||[],x.out||[]).forEach(function(b){if(b.tag)usedTags[b.tag]=1})})});
+if(hasFlow&&BX.some(function(b){return b.planned}))usedTags.planned=1;
 $('legend').innerHTML=TAGS.filter(function(t){return usedTags[t]}).map(function(t){return '<span>'+tag(t)+' '+esc((R.tags&&R.tags[t]&&R.tags[t].means)||'')+'</span>'}).join('');
 $('ctl').setAttribute('aria-label',W_.player);$('panel').setAttribute('aria-label',W_.details);$('scrub').setAttribute('aria-label',W_.step.replace(/\s*\{.*$/,''));
-$('speed').setAttribute('aria-label',W_.speed);$('speed').options[0].textContent=W_.slow;$('hint').textContent=W_.hint;
+$('speed').setAttribute('aria-label',W_.speed);$('speed').options[0].textContent=W_.slow;
 [['b-restart',W_.restart],['b-prev',W_.prev],['b-next',W_.next]].forEach(function(p){$(p[0]).setAttribute('aria-label',p[1]);$(p[0]).title=p[1]});
 function ring(t){return '<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" class="t-'+t+'"><circle class="bd" cx="9" cy="9" r="7"/></svg>'}
 function arrow(k){return '<svg width="30" height="8" viewBox="0 0 30 8" aria-hidden="true" class="k-'+k+'"><path class="ln" d="M0 4h30"/></svg>'}
-$('dg-cap').innerHTML=[['recorded','keyRecorded'],['reconstructed','keyReconstructed'],['partly','keyPartly'],['code','keyCode'],['planned','keyPlanned']].filter(function(p){return usedStep[p[0]]}).map(function(p){return '<span class="cap-key">'+ring(p[0])+esc(W_[p[1]])+'</span>'}).join('')+
+if(hasFlow)ways.forEach(function(w){w.forEach(function(t){t.enter.forEach(function(i){if(i!==t.box)usedStep.passed=1})})});
+var ringKeys=[['recorded','keyRecorded'],['reconstructed','keyReconstructed'],['partly','keyPartly'],['code','keyCode'],['planned','keyPlanned']].filter(function(p){return usedStep[p[0]]}).map(function(p){return '<span class="cap-key">'+ring(p[0])+esc(W_[p[1]])+'</span>'}).join('');
+function boxKey(cls,shape,word){return '<span class="cap-key"><svg width="28" height="18" viewBox="0 0 28 18" aria-hidden="true" class="'+cls+'">'+shape+'</svg>'+esc(word)+'</span>'}
+function caption(){
+  if(view!=='flow')return ringKeys+
   (usedMoves.answer?'<span class="cap-key">'+arrow('answer')+esc(W_.keyAnswer)+'</span>':'')+(usedMoves.refuse?'<span class="cap-key">'+arrow('refuse')+esc(W_.keyRefuse)+'</span>':'')+(usedMoves.save||usedMoves.ok?'<span class="cap-key">'+arrow('save')+esc(W_.keySave)+'</span>':'')+
-  KINDS.filter(function(k){return LL.some(function(p){return p.kind===k})}).map(function(k){return '<span class="cap-key"><i class="sw" style="--kc:var(--kind-'+k+')"></i>'+esc(kindName(k))+'</span>'}).join('');
+    KINDS.filter(function(k){return LL.some(function(p){return p.kind===k})}).map(function(k){return '<span class="cap-key"><i class="sw" style="--kc:var(--kind-'+k+')"></i>'+esc(kindName(k))+'</span>'}).join('');
+  var box=function(c){return boxKey('fn '+c,'<rect class="sh" x="2" y="3" width="24" height="12" rx="3"/>',c==='past'?W_.keyPath:c==='never'?W_.keyNever:c==='never plan'?W_.keyPlannedBox:W_.keyIdle)};
+  return boxKey('fn','<path class="sh" d="M7 2H21L27 9L21 16H7L1 9Z"/>',W_.keyDecision)+boxKey('fn','<rect class="sh" x="1" y="3" width="26" height="12" rx="6"/>',W_.keyEnd)+box('past')+box('')+
+    (BX.some(function(b){return b.unused})?box('never'):'')+(BX.some(function(b){return b.planned})?box('never plan'):'')+
+    '<span class="cap-key"><svg width="28" height="18" viewBox="0 0 28 18" aria-hidden="true" class="vc"><rect x="1" y="1" width="26" height="16" rx="8"/><text x="14" y="13">×2</text></svg>'+esc(W_.keyCount)+'</span>'+ringKeys+(usedStep.passed&&!usedStep.reconstructed?'<span class="cap-key">'+ring('reconstructed')+esc(W_.keyReconstructed)+'</span>':'')+
+    BX.filter(function(b){return b.unused||b.planned}).map(function(b){return '<span class="gone"><b>'+esc(b.name)+':</b> '+(b.planned?tag('planned')+' ':'')+md(b.unused||b.planned)+'</span>'}).join('');
+}
 
 /* ---------- theme ---------- */
 var themes=['system','light','dark'],theme=sget('replay-theme');
@@ -595,6 +759,7 @@ function wrap(t,max){
   return lines;
 }
 function buildDiagram(){
+  if(view==='flow')return buildFlow();
   var st=steps(),N=LL.length,y=8,lastPh=null,b='';
   W=Math.max($('dg').clientWidth,GUT+N*MINCOL+4);DX=(W-GUT-4)/N;layout=[];
   pen.font='700 13.5px '+getComputedStyle(d.body).fontFamily;
@@ -635,6 +800,7 @@ function buildDiagram(){
   $('dg-body').innerHTML='<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" role="group" aria-label="'+esc(R.heading||'')+'"><defs>'+defs+'</defs>'+lanes+b+'</svg>';
 }
 function mark(animate){
+  if(view==='flow')return markFlow(animate);
   [].forEach.call($('dg-body').querySelectorAll('.msg'),function(g,i){
     g.classList.toggle('past',i<idx);g.classList.toggle('now',i===idx);g.classList.remove('pop');
     if(i>idx){g.setAttribute('tabindex','-1');g.setAttribute('aria-hidden','true')}else{g.setAttribute('tabindex','0');g.removeAttribute('aria-hidden')}
@@ -642,10 +808,199 @@ function mark(animate){
   });
 }
 function follow(smooth){
+  if(view==='flow')return followFlow(smooth);
   var sc=$('dg'),L=layout[idx],o={top:0,left:0,behavior:smooth&&!reduced()?'smooth':'auto'},cw=sc.clientWidth;
   if(idx>0)o.top=Math.max(0,L.y-(sc.clientHeight-$('dg-head').offsetHeight)*.45);
   if(W-cw>4)o.left=Math.max(0,L.x2-L.x1>cw-24?L.x1-12:(L.x1+L.x2)/2-cw/2);
   sc.scrollTo(o);
+}
+
+/* ---------- flowchart. The boxes stand in a grid with a gap on every side. The arrows run through the gaps and through empty places.
+   Lines of the grid: an odd number is the middle of a column or row, an even number is a gap. ---------- */
+var FW=null,raf=0,DIRS=[[0,1],[1,0],[0,-1],[-1,0]];
+function font(f){pen.font=f+' '+getComputedStyle(d.body).fontFamily}
+function routes(){
+  var C=1,Q=1,full={},used={},ports={},out=[];
+  BX.forEach(function(b){C=Math.max(C,b.col||1);Q=Math.max(Q,b.row||1);full[(2*(b.col||1)-1)+','+(2*(b.row||1)-1)]=1});
+  var order=AR.map(function(a,i){return i}).filter(function(i){return own(boxAt,AR[i].from)&&own(boxAt,AR[i].to)&&AR[i].from!==AR[i].to});
+  function far(i){var a=BX[boxAt[AR[i].from]],z=BX[boxAt[AR[i].to]];return Math.abs(a.col-z.col)+Math.abs(a.row-z.row)+(z.row<a.row?.5:0)}
+  function port(box,dir){return ports[box+':'+dir]||(ports[box+':'+dir]={})}
+  /* the ways out need the other sides, so the next arrow in has to share one */
+  function tight(box){var ins=[0,1,2,3].filter(function(k){return port(box,k)['in']}).length;return ins&&ins+1+AR.filter(function(a){return a.from===box}).length>4}
+  order.sort(function(p,q){return far(p)-far(q)||p-q}).forEach(function(i){
+    var A=BX[boxAt[AR[i].from]],Z=BX[boxAt[AR[i].to]],sx=2*A.col-1,sy=2*A.row-1,ex=2*Z.col-1,ey=2*Z.row-1,best={},open=[{x:sx,y:sy,d:-1,c:0,p:null}],cur;
+    if(sx===ex&&sy===ey)return;
+    while(open.length){
+      var m=0;open.forEach(function(o,j){if(o.c<open[m].c)m=j});cur=open.splice(m,1)[0];
+      if(cur.x===ex&&cur.y===ey)break;
+      var key=cur.x+','+cur.y+','+cur.d;if(best[key]<=cur.c)continue;best[key]=cur.c;
+      DIRS.forEach(function(v,dir){
+        var x=cur.x+v[0],y=cur.y+v[1],c=cur.c+1,end=x===ex&&y===ey,line=v[0]?y:x;
+        if(x<0||y<0||x>2*C||y>2*Q||(full[x+','+y]&&!end)||(cur.d>-1&&(cur.d+2)%4===dir))return;
+        if(cur.d>-1&&cur.d!==dir)c+=1.5;
+        if(cur.d<0){var o=port(AR[i].from,dir);if(o.out||o['in'])c+=14}
+        if(end){var e=port(AR[i].to,(dir+2)%4);if(e.out)c+=14;if(!e['in']&&tight(AR[i].to))c+=25}
+        (used[Math.min(cur.x,x)+','+Math.min(cur.y,y)+(v[0]?'h':'v')]||[]).forEach(function(t){if(t!==AR[i].to)c+=line%2?30:.6});
+        (used[x+','+y+(v[0]?'V':'H')]||[]).forEach(function(){c+=1});
+        open.push({x:x,y:y,d:dir,c:c,p:cur});
+      });
+    }
+    var path=[],first,last=cur.d;
+    for(var o=cur;o;o=o.p){path.unshift(o);if(o.p&&o.p.d<0)first=o.d}
+    port(AR[i].from,first).out=1;port(AR[i].to,(last+2)%4)['in']=1;
+    var segs=[];
+    for(var k=1;k<path.length;k++){
+      var a=path[k-1],b=path[k],h=a.y===b.y,s=segs[segs.length-1],from=h?a.x:a.y,to=h?b.x:b.y;
+      [Math.min(a.x,b.x)+','+Math.min(a.y,b.y)+(h?'h':'v'),b.x+','+b.y+(h?'H':'V')].forEach(function(q){(used[q]=used[q]||[]).push(AR[i].to)});
+      if(s&&s.h===h)s.b=to;else segs.push({h:h,line:h?a.y:a.x,a:from,b:to,lane:0,to:AR[i].to});
+    }
+    out.push({i:i,segs:segs,first:first,last:last});
+  });
+  return {C:C,Q:Q,list:out};
+}
+/* Arrows that share a gap get their own lane in it, unless they go to the same box. */
+function lanes(list,h,line){
+  var rows=[];
+  list.forEach(function(r){r.segs.forEach(function(s){
+    if(s.h!==h||s.line!==line)return;
+    var lo=Math.min(s.a,s.b),hi=Math.max(s.a,s.b),k=0;
+    while(rows[k]&&rows[k].some(function(o){return o.to!==s.to&&lo<=o.hi&&o.lo<=hi}))k++;
+    (rows[k]=rows[k]||[]).push({lo:lo,hi:hi,to:s.to});s.lane=k;
+  })});
+  return rows.length;
+}
+function buildFlow(){
+  var G=routes(),C=G.C,Q=G.Q,L=G.list,avail=$('dg').clientWidth,LANE=13,TX=16,SX=14,EL=14,vx=[],hy=[],i,j,word=0,bold='600 13px',small='400 11.5px',lab='600 12px';
+  $('dg-head').innerHTML='';$('dg-head').style.cssText='display:none';
+  font(lab);
+  var labMax=avail<560?58:96;
+  for(i=0;i<=C;i++){vx[i]={n:lanes(L,false,2*i),a:i?4:3,b:i<C?4:3}}
+  for(j=0;j<=Q;j++){hy[j]={n:lanes(L,true,2*j),a:j?6:0,b:j<Q?16:8}}
+  function need(o,k,v){o[k]=Math.max(o[k],v)}
+  L.forEach(function(r){
+    var a=BX[boxAt[AR[r.i].from]],z=BX[boxAt[AR[r.i].to]],t=AR[r.i].label;
+    r.lines=[];
+    if(r.first%2){ /* leaves on the right (1) or the left (3): the label stands on the line, in the gap */
+      if(t){font(lab);r.lines=wrap(t,labMax)}
+      var w=Math.max.apply(null,[0].concat(r.lines.map(width)));
+      need(vx[r.first===1?a.col:a.col-1],r.first===1?'a':'b',w?Math.ceil(w)+12:12);
+    }
+    if(r.last%2)need(vx[r.last===1?z.col-1:z.col],r.last===1?'b':'a',14);else need(hy[r.last===0?z.row-1:z.row],r.last===0?'b':'a',18);
+  });
+  vx.forEach(function(g,k){g.w=Math.max(g.a+g.n*LANE+g.b,k&&k<C?24:g.n?0:8)});
+  BX.forEach(function(b){font(bold);String(b.name).split(/\s+/).forEach(function(w){word=Math.max(word,width(w)+(b.kind==='decision'?34:18))});font(small);String(b.sub||'').split(/\s+/).forEach(function(w){word=Math.max(word,width(w)+(b.kind==='decision'?34:18))})});
+  font(lab);L.forEach(function(r){if(r.first%2===0)String(AR[r.i].label||'').split(/\s+/).forEach(function(w){word=Math.max(word,2*(width(w)+11))})});
+  var sum=vx.reduce(function(t,g){return t+g.w},0),cw=Math.floor(Math.min(230,Math.max(94,Math.min(word,150),(avail-sum)/C))),spare=Math.max(0,avail-sum-cw*C),grow=C>1?Math.min(70,spare/(C-1)):0;
+  if(grow)vx.forEach(function(g,k){if(k&&k<C){g.w+=grow;spare-=grow}});
+  var x=spare/2,y=8,colX=[],rowY=[],rowH=[],boxes=[];
+  for(i=0;i<=C;i++){vx[i].x=x;x+=vx[i].w;if(i<C){colX[i+1]=x;x+=cw}}
+  W=Math.max(avail,Math.ceil(x));
+  L.forEach(function(r){ /* leaves at the bottom (0) or the top (2): the label stands beside the line */
+    var a=BX[boxAt[AR[r.i].from]],t=AR[r.i].label;
+    if(r.first%2)return;
+    if(t){font(lab);r.lines=wrap(t,cw/2-10)}
+    need(hy[r.first===0?a.row:a.row-1],r.first===0?'a':'b',r.lines.length*EL+(r.first===0?8:18));
+  });
+  BX.forEach(function(b,k){
+    var m=cw-(b.kind==='decision'?30:14),o={i:k};
+    font(bold);o.t=wrap(b.name||'',m);font(small);o.s=b.sub?wrap(b.sub,m):[];
+    o.th=o.t.length*TX+o.s.length*SX;boxes.push(o);rowH[b.row||1]=Math.max(rowH[b.row||1]||0,o.th+18,44);
+  });
+  for(j=0;j<=Q;j++){hy[j].h=Math.max(hy[j].a+hy[j].n*LANE+hy[j].b,j&&j<Q?30:0);hy[j].y=y;y+=hy[j].h;if(j<Q){rowY[j+1]=y;rowH[j+1]=rowH[j+1]||0;y+=rowH[j+1]}}
+  var H=Math.ceil(y);
+  boxes.forEach(function(o){var b=BX[o.i];o.x=colX[b.col||1];o.y=rowY[b.row||1];o.w=cw;o.h=rowH[b.row||1]});
+  function at(s){
+    if(s.line%2)return s.h?rowY[(s.line+1)/2]+rowH[(s.line+1)/2]/2:colX[(s.line+1)/2]+cw/2;
+    var g=s.h?hy[s.line/2]:vx[s.line/2],size=s.h?g.h:g.w,start=s.h?g.y:g.x;
+    return start+g.a+(size-g.a-g.b-g.n*LANE)/2+(s.lane+.5)*LANE;
+  }
+  function edgeOf(o,dir){return dir===0?[o.x+o.w/2,o.y+o.h]:dir===1?[o.x+o.w,o.y+o.h/2]:dir===2?[o.x+o.w/2,o.y]:[o.x,o.y+o.h/2]}
+  var arrows=L.map(function(r){
+    var a=boxes[boxAt[AR[r.i].from]],z=boxes[boxAt[AR[r.i].to]],p=[edgeOf(a,r.first)],e=edgeOf(z,(r.last+2)%4),k,s,t;
+    for(k=1;k<r.segs.length;k++){s=r.segs[k-1];t=r.segs[k];p.push(s.h?[at(t),at(s)]:[at(s),at(t)])}
+    e[0]-=DIRS[r.last][0]*2;e[1]-=DIRS[r.last][1]*2;p.push(e);
+    var q=p[0],l=r.lines.length,o={i:r.i,p:p,lines:r.lines,anchor:r.first===3?'end':'start'};
+    if(r.first%2){o.lx=q[0]+(r.first===1?6:-6);o.ly=q[1]-6-(l-1)*EL}
+    else{o.lx=q[0]+7;o.ly=r.first===0?q[1]+15:q[1]-16-(l-1)*EL}
+    return o;
+  });
+  FW={boxes:boxes,arrows:arrows};
+  function shape(o,k){
+    if(k==='decision')return '<path class="sh" d="M'+(o.x+13)+' '+o.y+'H'+(o.x+o.w-13)+'L'+(o.x+o.w)+' '+(o.y+o.h/2)+'L'+(o.x+o.w-13)+' '+(o.y+o.h)+'H'+(o.x+13)+'L'+o.x+' '+(o.y+o.h/2)+'Z"/>';
+    return '<rect class="sh" x="'+o.x+'" y="'+o.y+'" width="'+o.w+'" height="'+o.h+'" rx="'+(k==='end'||k==='start'?Math.min(24,o.h/2):8)+'"/>';
+  }
+  function bend(p){
+    var s='M'+p[0][0]+' '+p[0][1],k;
+    for(k=1;k<p.length-1;k++){
+      var a=p[k-1],b=p[k],c=p[k+1],l1=Math.hypot(b[0]-a[0],b[1]-a[1])||1,l2=Math.hypot(c[0]-b[0],c[1]-b[1])||1,q=Math.min(7,l1/2,l2/2);
+      s+='L'+(b[0]-(b[0]-a[0])/l1*q)+' '+(b[1]-(b[1]-a[1])/l1*q)+'Q'+b[0]+' '+b[1]+' '+(b[0]+(c[0]-b[0])/l2*q)+' '+(b[1]+(c[1]-b[1])/l2*q);
+    }
+    return s+'L'+p[k][0]+' '+p[k][1];
+  }
+  var defs=['i','a'].map(function(q){return '<marker id="ah'+q+'" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path class="ah-'+q+'" d="M0 1 10 5 0 9z"/></marker>'}).join('');
+  $('dg-inner').style.width=W+'px';
+  $('dg-body').innerHTML='<svg class="flow" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" role="group" aria-label="'+esc(R.heading||'')+'"><defs>'+defs+'</defs><g id="fes">'+
+    arrows.map(function(o){return '<g class="fe" data-a="'+o.i+'"><path class="eh" d="'+bend(o.p)+'"/><path class="eg" d="'+bend(o.p)+'" data-p="'+o.p.map(function(q){return q.join(',')}).join(' ')+'"/></g>'}).join('')+'</g>'+
+    boxes.map(function(o){
+      var b=BX[o.i],cx=o.x+o.w/2,ty=o.y+(o.h-o.th)/2;
+      return '<g class="fn'+(b.unused||b.planned?' never':'')+(b.planned?' plan':'')+'" data-n="'+o.i+'" role="button" tabindex="0">'+shape(o,b.kind)+
+        o.t.map(function(t,k){return '<text class="nt" x="'+cx+'" y="'+(ty+k*TX+12.5)+'">'+esc(t)+'</text>'}).join('')+
+        o.s.map(function(t,k){return '<text class="ns" x="'+cx+'" y="'+(ty+o.t.length*TX+k*SX+11)+'">'+esc(t)+'</text>'}).join('')+'<g class="marks"></g></g>'}).join('')+
+    arrows.map(function(o){return o.lines.map(function(t,k){return '<text class="el" data-l="'+o.i+'" x="'+o.lx+'" y="'+(o.ly+k*EL)+'" text-anchor="'+o.anchor+'">'+esc(t)+'</text>'}).join('')}).join('')+'<g id="dots"></g></svg>';
+}
+function stepsIn(k,i){var out=[];ways[k].forEach(function(t,j){if(t.box===i||t.enter.indexOf(i)>-1)out.push(j)});return out}
+function markFlow(animate){
+  var way=ways[cur],now=way[idx],count={},last={},past={},bd=$('dg-body');
+  way.slice(0,idx+1).forEach(function(t,j){t.enter.forEach(function(i){count[i]=(count[i]||0)+1;last[i]=j});if(t.box>-1)last[t.box]=j;t.arrows.forEach(function(a){past[a]=1})});
+  [].forEach.call(bd.querySelectorAll('.fn'),function(g){
+    var i=+g.getAttribute('data-n'),o=FW.boxes[i],n=count[i]||0,st=last[i],h='',is=now.box===i;
+    g.classList.toggle('now',is);g.classList.toggle('past',!!n&&!is);
+    if(is)g.setAttribute('aria-current','step');else g.removeAttribute('aria-current');
+    if(st!==undefined)h='<g class="t-'+(way[st].box===i?esc(steps()[st].tag):'reconstructed')+'"><circle class="bd" cx="'+(o.x+10)+'" cy="'+o.y+'" r="9.5"/><text class="bn" x="'+(o.x+10)+'" y="'+(o.y+3.7)+'">'+(st+1)+'</text></g>';
+    if(n>1)h+='<g class="vc"><rect x="'+(o.x+o.w-28)+'" y="'+(o.y-9)+'" width="28" height="18" rx="9"/><text x="'+(o.x+o.w-14)+'" y="'+(o.y+4)+'">×'+n+'</text></g>';
+    g.lastChild.innerHTML=h;
+    g.setAttribute('aria-label',BX[i].name+(st!==undefined?', '+stepText(st):', '+W_.keyIdle)+(n>1?', ×'+n:''));
+  });
+  var es=$('fes');
+  [].slice.call(es.children).sort(function(p,q){function z(g){var a=+g.getAttribute('data-a');return now.arrows.indexOf(a)>-1?2:past[a]?1:0}return z(p)-z(q)}).forEach(function(g){
+    var a=+g.getAttribute('data-a'),on=now.arrows.indexOf(a)>-1;
+    g.classList.toggle('now',on);g.classList.toggle('past',!!past[a]&&!on);g.classList.toggle('can',way.some(function(t){return t.arrows.indexOf(a)>-1}));
+    g.lastChild.setAttribute('marker-end','url(#ah'+(past[a]?'a':'i')+')');es.appendChild(g);
+  });
+  [].forEach.call(bd.querySelectorAll('.el'),function(t){t.classList.toggle('on',!!past[t.getAttribute('data-l')])});
+  cancelAnimationFrame(raf);$('dots').innerHTML='';
+  if(animate&&!reduced()&&now.arrows.length)travel(now.arrows);
+}
+function travel(list){
+  var ps=list.map(function(a){return $('dg-body').querySelector('.fe[data-a="'+a+'"] .eg')}).filter(Boolean),len=ps.map(function(p){return p.getTotalLength()}),all=len.reduce(function(t,l){return t+l},0),t0=0,ms=Math.min(1100,Math.max(500,all*3))/(parseFloat($('speed').value)||1),dots=$('dots');
+  if(!all)return;
+  dots.innerHTML='<circle class="dot" r="6.5"/>';
+  function f(t){
+    if(!t0)t0=t;var k=Math.min(1,(t-t0)/ms),q=(k<.5?2*k*k:1-Math.pow(2-2*k,2)/2)*all,i=0;
+    if(k===1){dots.innerHTML='';return}
+    while(i<ps.length-1&&q>len[i]){q-=len[i];i++}
+    var at=ps[i].getPointAtLength(q);dots.firstChild.setAttribute('cx',at.x);dots.firstChild.setAttribute('cy',at.y);
+    raf=requestAnimationFrame(f);
+  }
+  raf=requestAnimationFrame(f);
+}
+function followFlow(smooth){
+  var sc=$('dg'),now=ways[cur][idx],b=FW.boxes[now.box],x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,cw=sc.clientWidth,ch=sc.clientHeight;
+  function add(x,y){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+  now.arrows.forEach(function(a){FW.arrows.forEach(function(o){if(o.i===a)o.p.forEach(function(q){add(q[0],q[1])})})});
+  if(b){add(b.x,b.y);add(b.x+b.w,b.y+b.h);
+    if(x1-x0>cw-24){x0=b.x;x1=b.x+b.w}if(y1-y0>ch-40){y0=b.y;y1=b.y+b.h}}
+  if(x1<x0)return;
+  sc.scrollTo({left:Math.max(0,(x0+x1)/2-cw/2),top:Math.max(0,(y0+y1)/2-ch/2),behavior:smooth&&!reduced()?'smooth':'auto'});
+}
+function openBox(i){
+  var list=stepsIn(cur,i);
+  if(list.length){var k=list.indexOf(idx);go(list[(k+1)%list.length],false);return}
+  stop();
+  var others=R.scenarios.filter(function(s,k){return k!==cur&&stepsIn(k,i).length}).map(function(s){return s.tab||s.id}),why=BX[i].unused||BX[i].planned,old=$('panel').querySelector('.peek');
+  if(old)old.remove();
+  $('panel').insertAdjacentHTML('afterbegin','<p class="peek" role="status"><b>'+esc(BX[i].name)+'.</b> '+esc(W_.notHere)+(others.length?' '+esc(W_.elsewhere)+' '+esc(others.join('; '))+'.':'')+(why?' '+md(why):'')+'</p>');
+  $('panel').scrollTop=0;
 }
 
 /* ---------- detail panel ---------- */
@@ -657,16 +1012,18 @@ function block(b){
 }
 function sec(name,a){return a&&a.length?'<section class="sec"><h3>'+esc(name)+'</h3>'+a.map(block).join('')+'</section>':''}
 function renderPanel(){
-  var s=steps()[idx],p=$('panel'),old=p.querySelector('details'),open=old&&old.open,w=LL[lane(s.who||s.from)];
+  var s=steps()[idx],p=$('panel'),old=p.querySelector('details'),open=old&&old.open,w=LL[lane(s.who||s.from)],here=view==='flow'?ways[cur][idx].box:-1,times=here>-1?stepsIn(cur,here):[];
+  if(!s.who&&!s.from)w=null;
   p.innerHTML='<div class="p-top"><span class="p-no">'+esc(stepText(idx))+'</span>'+tag(s.tag)+'</div><h2>'+md(s.title||'')+'</h2>'+
-   '<dl class="who"><dt>'+esc(W_.who)+'</dt><dd><b>'+esc(w.name)+'</b> <small>('+esc(kindName(w.kind))+')</small></dd>'+(s.takes?'<dt>'+esc(W_.howLong)+'</dt><dd>'+md(s.takes.text)+' '+tag(s.takes.tag)+'</dd>':'')+'</dl>'+
+   (w||s.takes||here>-1?'<dl class="who">':'')+(w?'<dt>'+esc(W_.who)+'</dt><dd><b>'+esc(w.name)+'</b> <small>('+esc(kindName(w.kind))+')</small></dd>':'')+
+   (here>-1?'<dt>'+esc(W_.box)+'</dt><dd><b>'+esc(BX[here].name)+'</b></dd>':'')+(times.length>1?'<dt>'+esc(W_.visits)+'</dt><dd class="visits">'+times.map(function(i){return '<button type="button" data-go="'+i+'"'+(i===idx?' aria-current="step"':'')+' aria-label="'+esc(stepText(i))+'">'+(i+1)+'</button>'}).join('')+'</dd>':'')+(s.takes?'<dt>'+esc(W_.howLong)+'</dt><dd>'+md(s.takes.text)+' '+tag(s.takes.tag)+'</dd>':'')+(w||s.takes||here>-1?'</dl>':'')+
    sec(W_.goesIn,s['in'])+sec(W_.does,s.does)+sec(W_.comesOut,s.out)+(s.why?'<div class="why sec"><h3>'+esc(W_.why)+'</h3><p>'+md(s.why)+'</p></div>':'')+
    (s.hood&&s.hood.length?'<details'+(open?' open':'')+'><summary>'+esc(W_.hood)+'</summary><ul class="hood">'+s.hood.map(function(x){return '<li><code>'+esc(x.where)+'</code><span>'+(x.what?'<code>'+esc(x.what)+'</code> ':'')+md(x.note||'')+'</span></li>'}).join('')+'</ul></details>':'');
   p.scrollTop=0;
 }
 
 /* ---------- time bar: a phase starts at its first step and ends where the next one starts ---------- */
-var segs=[];
+var segs=[],drawnFor=0;
 function buildTimebar(){
   var t=S().time;segs=[];$('tbar').hidden=!t;if(!t)return;
   steps().forEach(function(s,i){var l=segs[segs.length-1];if(!l||l.name!==s.phase){if(l)l.end=s.at||0;segs.push({name:s.phase,start:s.at||0,end:t.total,i:i})}});
@@ -692,8 +1049,9 @@ function controls(){
   $('t-play').textContent=w;$('ic-play').innerHTML=playing?'<path d="M3 2h4v12H3zM9 2h4v12H9z"/>':'<path d="M4 2v12l10-6z"/>';
   [].forEach.call($('ticks').children,function(e,i){e.classList.toggle('cur',i===idx)});
 }
+var shown=[];
 function show(i,animate){
-  idx=Math.max(0,Math.min(steps().length-1,i));
+  idx=Math.max(0,Math.min(steps().length-1,i));shown.push(idx);if(shown.length>200)shown.shift();
   mark(animate);renderPanel();controls();updateTimebar();follow(animate);
   $('say').textContent=stepText(idx)+': '+steps()[idx].title;
 }
@@ -708,6 +1066,17 @@ function alignPage(){
 function play(){alignPage();playing=true;show(idx>=steps().length-1?0:idx,true);schedule()}
 function stop(){playing=false;clearTimeout(timer);controls()}
 function go(i,a){stop();show(i,a);if(innerWidth>900)alignPage()}
+function setView(v){
+  view=v;drawnFor=$('dg').clientWidth;
+  [].forEach.call($('views').children,function(t,i){t.setAttribute('aria-selected',VIEWS[i]===v);t.tabIndex=VIEWS[i]===v?0:-1});
+  $('dg-cap').innerHTML=caption();$('hint').textContent=v==='flow'?W_.hintFlow:W_.hint;
+  buildDiagram();mark(false);renderPanel();follow(false);
+}
+if(VIEWS.length>1){
+  $('views').hidden=false;$('views').setAttribute('aria-label',W_.view);
+  $('views').innerHTML=VIEWS.map(function(v){return '<button class="tab" role="tab" type="button" id="view-'+v+'" aria-controls="dg">'+esc(v==='flow'?W_.viewFlow:W_.viewSequence)+'</button>'}).join('');
+  [].forEach.call($('views').children,function(t,i){t.addEventListener('click',function(){setView(VIEWS[i])})});
+}
 function setScenario(k){
   stop();cur=k;idx=0;
   [].forEach.call($('tabs').children,function(t,i){t.setAttribute('aria-selected',i===k);t.tabIndex=i===k?0:-1});
@@ -727,25 +1096,30 @@ $('b-prev').addEventListener('click',function(){go(idx-1,false)});
 $('b-restart').addEventListener('click',function(){go(0,false)});
 $('scrub').addEventListener('input',function(){var v=+this.value;stop();show(v,false)});
 $('speed').addEventListener('change',schedule);
-$('dg-body').addEventListener('click',function(e){var g=e.target.closest('.msg');if(g)go(+g.getAttribute('data-i'),false)});
+$('dg-body').addEventListener('click',function(e){
+  var g=e.target.closest('.msg,.fn,.fe');if(!g)return;
+  if(g.classList.contains('msg'))go(+g.getAttribute('data-i'),false);
+  else if(g.classList.contains('fn'))openBox(+g.getAttribute('data-n'));
+  else{var a=+g.getAttribute('data-a'),l=[];ways[cur].forEach(function(t,i){if(t.arrows.indexOf(a)>-1)l.push(i)});if(l.length)go(l[(l.indexOf(idx)+1)%l.length],false)}
+});
+$('panel').addEventListener('click',function(e){var b=e.target.closest('[data-go]');if(!b)return;var i=b.getAttribute('data-go');go(+i,false);b=$('panel').querySelector('[data-go="'+i+'"]');if(b)b.focus()});
 $('dg').addEventListener('scroll',function(){$('dg-body').style.setProperty('--sx',this.scrollLeft+'px')},{passive:true});
 d.addEventListener('keydown',function(e){
   if(e.ctrlKey||e.metaKey||e.altKey)return;
-  var t=e.target,g=t.closest&&t.closest('.msg'),form=/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName),dir=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;
-  if(g&&(e.key===' '||e.key==='Enter')){e.preventDefault();go(+g.getAttribute('data-i'),false);return}
+  var t=e.target,g=t.closest&&t.closest('.msg,.fn'),form=/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName),dir=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;
+  if(g&&(e.key===' '||e.key==='Enter')){e.preventDefault();if(g.classList.contains('fn'))openBox(+g.getAttribute('data-n'));else go(+g.getAttribute('data-i'),false);return}
   if(form)return;
-  if(dir&&t.getAttribute&&t.getAttribute('role')==='tab'){e.preventDefault();var n=R.scenarios.length,k=(cur+dir+n)%n;setScenario(k);$('tab-'+k).focus();return}
+  if(dir&&t.getAttribute&&t.getAttribute('role')==='tab'){e.preventDefault();if(t.parentNode===$('views')){var u=VIEWS[(VIEWS.indexOf(view)+dir+VIEWS.length)%VIEWS.length];setView(u);$('view-'+u).focus();return}var n=R.scenarios.length,k=(cur+dir+n)%n;setScenario(k);$('tab-'+k).focus();return}
   if(e.key===' '){if(t.tagName==='BUTTON'||t.tagName==='SUMMARY')return;e.preventDefault();playing?stop():play()}
   else if(dir){e.preventDefault();go(idx+dir,dir>0)}
   else if(e.key==='Home'){e.preventDefault();go(0,false)}
 });
 function redraw(){buildDiagram();mark(false);follow(false)}
-var drawnFor=0;
 function resized(){measure();var w=$('dg').clientWidth;if(w!==drawnFor){drawnFor=w;redraw()}}
-measure();setScenario(0);drawnFor=$('dg').clientWidth;
+measure();setScenario(0);setView(view);drawnFor=$('dg').clientWidth;
 if(window.ResizeObserver){var ro=new ResizeObserver(resized);ro.observe($('ctl'));ro.observe($('topbar'));ro.observe($('dg'))}else addEventListener('resize',resized);
 if(d.fonts&&d.fonts.ready)d.fonts.ready.then(function(){measure();redraw()});
 /* for check.mjs; harmless in the page */
-window.__replay={problems:problems,play:play,stop:stop,go:function(i){go(i,false)},scenario:setScenario,pace:function(ms){pace=ms},state:function(){return {idx:idx,playing:playing,n:steps().length,scenario:cur,scenarios:R.scenarios.length}}};
+window.__replay={problems:problems,play:play,stop:stop,go:function(i){go(i,false)},scenario:setScenario,view:setView,pace:function(ms){pace=ms},state:function(){return {idx:idx,playing:playing,n:steps().length,scenario:cur,scenarios:R.scenarios.length,view:view,views:VIEWS,shown:shown}}};
 })();
 </script>

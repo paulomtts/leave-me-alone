@@ -1,18 +1,18 @@
 ---
 name: replay
-description: Use when the user invokes /replay, or wants to watch how something runs under the hood, step by step — "show me what happens when X runs", "replay that run", "play it step by step", "animate the sequence", "what went on inside that request" — for an agent turn, a request, a background job, a deploy, a command or a failed run. Plays one real run between the parts of a system, with player controls. For a static picture use /explain, for the screens a user sees use /walkthrough, for something new that does not exist yet use /mockup.
+description: Use when the user invokes /replay, or wants to watch how something runs under the hood, step by step — "show me what happens when X runs", "replay that run", "play it step by step", "animate the sequence", "play the flowchart", "show which way it went", "what went on inside that request" — for an agent turn, a request, a background job, a deploy, a command, a trial of a prototype or a failed run. Plays one real run as a sequence diagram, a flowchart or both, with player controls. For a static picture use /explain, for the screens a user sees use /walkthrough, for something new that does not exist yet use /mockup.
 ---
 
 # replay
 
-Build a page that plays one real run as an animated sequence diagram: play, step, scrub, click an arrow, and read what each step takes in, does and gives back. The page is worth something only if the reader can tell what the system recorded from what you worked out, so every value carries a tag.
+Build a page that plays one real run as an animated sequence diagram, a flowchart or both: play, step, scrub, click an arrow or a box, and read what each step takes in, does and gives back. The page is worth something only if the reader can tell what the system recorded from what you worked out, so every value carries a tag.
 
 | Skill | Answers | Built from |
 |---|---|---|
 | `explain` | What is this and why does it matter? A static picture in the chat. | the code, in business words |
 | `walkthrough` | What does the user see, screen by screen? | templates and texts |
 | `mockup` | What could we build? | the app's look, plus something new |
-| `replay` | What happened between the parts, in this run? | the evidence of one run, then the code |
+| `replay` | What happened in this run, and which way did it go? | the evidence of one run, then the code |
 
 ## 1. Pick one run and collect its evidence
 
@@ -36,6 +36,10 @@ Use the first of these that works:
 2. **Use a test.** An integration test that runs the flow gives real inputs and outputs. Say in the footnote that the run is a test.
 3. **Play it from the code.** Tag every step `code` or `reconstructed`, leave `time` out, and say in the intro that nobody recorded this run. If that leaves little to watch, offer `/explain` instead.
 
+### When the run is a trial or a prototype
+
+A trial that ran is a real run: its logged steps are `recorded`. What the real build will do differently is `planned`. Say both on the page: the intro says that this is a trial and names what stands in for the real thing, and each step that will change has a `planned` block with the difference. A box that only the real build will have gets `planned` in the flow. "Saved" in the log of a trial that only prints is a recorded line, not a saved row: say that too.
+
 ## 2. Fill the gaps from the code
 
 Read the code for the steps between two pieces of evidence. Give every value one tag:
@@ -49,31 +53,67 @@ Read the code for the steps between two pieces of evidence. Give every value one
 
 If you cannot point at the record, it is not `recorded`, however sure you are. Copy recorded words from the file, never from memory, and write `...` where you cut. Before you tag something `reconstructed`, look for a read-only command or query that gives the real answer. A step that is part one and part the other is `partly`, and its blocks say which is which. When a step proves that an earlier one happened, say so in the block ("the next step could not run without it").
 
-## 3. Choose the steps
+## 3. Choose the view
 
-- **8 to 20 steps** in each scenario. A step is one message between two participants, or one decision that changes what happens next. Merge the steps that teach nothing. Leave `in` or `out` empty when it only repeats the step before or after.
-- **3 to 9 participants**, in the order they first act. Use the names that the reader knows, not class names.
+| The reader asks | View | Data |
+|---|---|---|
+| Who talks to whom, in what order? | sequence | `participants`, and `from` and `to` on each step |
+| Why did it go this way? What repeats, and what was not taken? | flowchart | `flow`, and `box` on each step |
+| Both, and the same steps answer both | both, with a switch that keeps the step | all of these |
+
+If the user names a view, use that one. If the run has a loop or a decision that changes the outcome, include the flowchart.
+
+### Write the flow
+
+One flow is shared by all the scenarios, so the reader sees each run take its own way through the same picture.
+
+```js
+flow: {
+  boxes: [
+    { id: 'read', col: 1, row: 1, kind: 'start', name: 'Read the file' },
+    { id: 'valid', col: 1, row: 2, kind: 'decision', name: 'Valid?' },
+    { id: 'fix', col: 2, row: 2, name: 'Fix it', sub: 'at most 3 times' },
+    { id: 'save', col: 1, row: 3, kind: 'end', name: 'Save' }
+  ],
+  arrows: [
+    { from: 'read', to: 'valid' }, { from: 'valid', to: 'save', label: 'yes' },
+    { from: 'valid', to: 'fix', label: 'no' }, { from: 'fix', to: 'valid' }
+  ]
+},
+// steps: { box: 'read', ... }, { box: 'valid', ... }, { box: 'fix', ... }, { box: 'valid', ... }, { box: 'save', ... }
+```
+
+- **6 to 14 boxes.** One box is one thing that the reader would name. Draw a loop as one set of boxes with an arrow back, never as a box for each round: the page counts the visits.
+- Put the main way down column 1, the side ways in columns 2 and 3, and boxes that are joined next to each other. Two columns fit a phone, and more than three scroll inside the picture. The page draws the arrows around the boxes. If it says that two arrows lie on top of each other, move a box.
+- Leave an empty place where a long arrow has to pass. A box has four sides: arrows in can share one, each arrow out needs its own. Split a decision with more than three ways out into two decisions.
+- **Draw the ways that no run took, when the code has them.** That box needs `unused`, with the reason. This is how the reader sees what could have happened.
+- Give every decision that the reader should see its own step. When a step only passes through a box, list the arrows in `arrow`; that box gets a `reconstructed` ring.
+
+## 4. Choose the steps
+
+- **8 to 20 steps** in each scenario. A step is one message between two participants, one visit to a box, or one decision that changes what happens next. A short way through a flowchart can have 3. Merge the steps that teach nothing. Leave `in` or `out` empty when it only repeats the step before or after.
+- **3 to 9 participants** in the sequence view, in the order they first act. Use the names that the reader knows, not class names.
 - One scenario is one run. A command that fails and is then run again gives two scenarios. A retry inside one run stays in one.
-- Point a refusal back at whoever has to react to it.
+- In the sequence view, point a refusal back at whoever has to react to it.
 - Use plain language in the label, the title and "why it matters". Files, functions and constants go in `hood`.
-- **Remove secrets, ids, addresses and personal data.** Replace a real name with a neutral one and say so in the intro. A shortened id is still an id: leave it out when it teaches nothing.
+- **Remove secrets, ids, addresses and personal data.** Replace a real name with a neutral one and say so in the intro. A shortened id is still an id: leave it out when it teaches nothing. Invented test data can stay when it is the subject: say in the intro that it is test data.
 
-## 4. Build the page
+## 5. Build the page
 
 1. Copy `template.html` from this skill's folder. Put the copy at `docs/artifacts/<topic>-replay.html` if the repo has `docs/artifacts/`, otherwise in the scratchpad.
 2. Replace the `<title>` and the whole `REPLAY` object. The comment above the object explains every field. Delete `example: true`, and change the words in `kinds` to fit the system.
 3. If the project has design tokens, replace the token values, in all three places. Otherwise keep the neutral ones.
-4. Leave the styles, the markup and the engine as they are. If the page needs something that they cannot do, change the data first, and tell the user if that is not enough.
+4. Leave the styles, the markup and the engine as they are. If the page needs something that they cannot do, change the data first, and tell the user if that is not enough. Never add a view of your own: the check cannot see it.
 
-## 5. Check it
+## 6. Check it
 
-Run `node check.mjs <page.html> <folder for screenshots>` from this skill's folder. It plays every scenario to the end at 1440 and 390 px, light and dark, and prints what is wrong. It needs Node 22 and a Chrome (set `CHROME` if it does not find one). Fix every FAIL, and look at each WARN.
+Run `node check.mjs <page.html> <folder for screenshots>` from this skill's folder. It plays every scenario to the end, in each view, at 1440 and 390 px, light and dark, and prints what is wrong. A page with both views takes a few minutes: run it in the background. It needs Node 22 and a Chrome (set `CHROME` if it does not find one). Fix every FAIL, and look at each WARN.
 
-Then open the screenshots and look at them. Then compare the page with the raw files, one `recorded` value at a time, and do every sum again ("116 ms of it was the hook"). The script cannot see a wrong number or a shortened quote.
+Then open the screenshots and look at them: `-flow-` in the name is the flowchart. Then compare the page with the raw files, one `recorded` value at a time, and do every sum again ("116 ms of it was the hook"). The script cannot see a wrong number or a shortened quote, and it does not mind arrows that cross: if the main way is hard to follow, move a box.
 
 If you could not run the check, say that the page was not rendered.
 
-## 6. Publish and report
+## 7. Publish and report
 
 Publish the page with the Artifact tool, privately, after you load `artifact-design`. Do not publish when the content is sensitive (customer data, security details, anything the user called private): give the path of the file and say why.
 
@@ -85,6 +125,9 @@ Report in this order: the link or the path, what run it plays, what is recorded 
 |---|---|
 | A "typical" run put together from several runs | Pick one run. Put another one in another scenario |
 | Exact times that nobody recorded | Tag them `reconstructed`, or leave `time` out |
+| A flowchart drawn with participants as boxes | Write a `flow`. Participants are the parts that talk to each other |
+| A box for "round 1" and a box for "round 2" | One box, and an arrow back |
+| Only the boxes that the run visited | Add the ways not taken, with `unused` |
 | A step for every function call | Keep what crosses between participants or decides something |
 | Only the run that went well | Add the failure or the retry |
 | Editing the engine to fix a label | Shorten the label. Long ones already wrap |
