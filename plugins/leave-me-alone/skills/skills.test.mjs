@@ -182,3 +182,13 @@ test('the replay template has one data block, an invented example and no source-
   assert.match(replayTemplate, /data-theme="dark"/)
   assert.doesNotMatch(replayTemplate, /Nomica|Meridian|Fatura|Newsreader|Hanken|flow_builder/i)
 })
+
+test('brief draws the roadmap, splits by managed session, and stays one recap everywhere else', () => {
+  const source = read('brief')
+  assert.match(source, /\*\*Roadmap diagram\*\*/)
+  assert.match(source, /```mermaid\nflowchart LR/)
+  assert.match(source, /two or more items are still open and at least one of them waits on another/)
+  assert.match(source, /In a plain terminal, or when you cannot tell, draw the same picture in ASCII/)
+  assert.match(source, /## When this session manages other sessions/)
+  assert.match(source, /In every other session, write the single recap above/)
+})

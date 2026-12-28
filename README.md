@@ -33,7 +33,7 @@ Push changes to this repo, then in Claude Code:
 ## Contents (leave-me-alone)
 
 - `bench-prompt` — benchmark a prompt change with a repeated synthetic-input harness
-- `brief` — /brief, fast recap of conversation/task state, with a progress bar over the session's to-dos
+- `brief` — /brief, fast recap of conversation/task state, with a progress bar over the session's to-dos and a small roadmap diagram of what waits on what; a session that manages other sessions gets one section per session
 - `b` — /b, alias for /brief
 - `afk` — /afk, unattended away-from-keyboard mode for when you cannot make decisions: watch `unlit` runs, fix escalations by judgement call, resume, and leave a report for when you are back; never asks questions
 - `build` — rebuild worktree containers, dodging port conflicts
