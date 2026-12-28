@@ -20,7 +20,7 @@ Take the run that the user points at. If there is none, take a recent, ordinary 
 
 Save the raw output to files in the scratchpad, and read them from there. Then write a short evidence list: each value, where it came from, and its time. This list decides the tags.
 
-**One scenario must show a failure, a refusal or a retry when the system has one.** That is usually the most useful part. Use two or three scenarios at most, and one is fine.
+**One scenario must show a failure, a refusal or a retry when the system has one.** That is usually the most useful part. Use two or three scenarios at most, and one is fine. If the user asks for more, look for one run that shows two of the things, or make a second page.
 
 ### When there is no recorded run
 
@@ -40,6 +40,8 @@ Use the first of these that works:
 
 A trial that ran is a real run: its logged steps are `recorded`. What the real build will do differently is `planned`. Say both on the page: the intro says that this is a trial and names what stands in for the real thing, and each step that will change has a `planned` block with the difference. A box that only the real build will have gets `planned` in the flow. "Saved" in the log of a trial that only prints is a recorded line, not a saved row: say that too.
 
+A proposed rule is `planned` too. If it changes a step, give that step a `planned` block, and draw the rule as a `planned` box with an arrow into the box it changes, or as a `planned` box of kind `end` if it stops the run there. If nobody has decided yet, "planned" says too much: change `tags.planned.name` and `means` to "Proposed" and "not decided yet". The key under the picture follows the name.
+
 ## 2. Fill the gaps from the code
 
 Read the code for the steps between two pieces of evidence. Give every value one tag:
@@ -51,7 +53,7 @@ Read the code for the steps between two pieces of evidence. Give every value one
 | `code` | It is a fixed rule or limit, true for every run |
 | `planned` | It is not built yet |
 
-If you cannot point at the record, it is not `recorded`, however sure you are. Copy recorded words from the file, never from memory, and write `...` where you cut. Before you tag something `reconstructed`, look for a read-only command or query that gives the real answer. A step that is part one and part the other is `partly`, and its blocks say which is which. When a step proves that an earlier one happened, say so in the block ("the next step could not run without it").
+If you cannot point at the record, it is not `recorded`, however sure you are. Copy recorded words from the file, never from memory, and write `...` where you cut. Keep a quote in its own language, and put the translation in a text block without a tag right after it. Before you tag something `reconstructed`, look for a read-only command or query that gives the real answer. A step that is part one and part the other is `partly`, and its blocks say which is which. When a step proves that an earlier one happened, say so in the block ("the next step could not run without it").
 
 ## 3. Choose the view
 
@@ -88,11 +90,12 @@ flow: {
 - Leave an empty place where a long arrow has to pass. A box has four sides: arrows in can share one, each arrow out needs its own. Split a decision with more than three ways out into two decisions.
 - **Draw the ways that no run took, when the code has them.** That box needs `unused`, with the reason. This is how the reader sees what could have happened.
 - Give every decision that the reader should see its own step. When a step only passes through a box, list the arrows in `arrow`; that box gets a `reconstructed` ring.
+- **Two things at the same time:** a run is in one place of the flowchart. Put them one after the other, and say in both steps that they overlap. When the overlap is the point, use the sequence view.
 
 ## 4. Choose the steps
 
 - **8 to 20 steps** in each scenario. A step is one message between two participants, one visit to a box, or one decision that changes what happens next. A short way through a flowchart can have 3. Merge the steps that teach nothing. Leave `in` or `out` empty when it only repeats the step before or after.
-- **3 to 9 participants** in the sequence view, in the order they first act. Use the names that the reader knows, not class names.
+- **3 to 9 participants** in the sequence view, in the order they first act. In a page with only a flowchart they are optional: a step with `who` gets a "Who" line. Use the names that the reader knows, not class names.
 - One scenario is one run. A command that fails and is then run again gives two scenarios. A retry inside one run stays in one.
 - In the sequence view, point a refusal back at whoever has to react to it.
 - Use plain language in the label, the title and "why it matters". Files, functions and constants go in `hood`.
@@ -100,10 +103,11 @@ flow: {
 
 ## 5. Build the page
 
-1. Copy `template.html` from this skill's folder. Put the copy at `docs/artifacts/<topic>-replay.html` if the repo has `docs/artifacts/`, otherwise in the scratchpad.
+1. Copy `template.html` from this skill's folder. Put the copy where the user says; without a path, at `docs/artifacts/<topic>-replay.html` if the repo has `docs/artifacts/`, otherwise in the scratchpad.
 2. Replace the `<title>` and the whole `REPLAY` object. The comment above the object explains every field. Delete `example: true`, and change the words in `kinds` to fit the system.
-3. If the project has design tokens, replace the token values, in all three places. Otherwise keep the neutral ones.
+3. If the project has design tokens, replace the token values, in all three places. The `*-soft` colours must be opaque: blend a see-through one over the card colour first. Otherwise keep the neutral ones.
 4. Leave the styles, the markup and the engine as they are. If the page needs something that they cannot do, change the data first, and tell the user if that is not enough. Never add a view of your own: the check cannot see it.
+5. When the page is done, delete the comments that say `TEMPLATE`. Keep the `END OF DATA` line: the check needs it.
 
 ## 6. Check it
 

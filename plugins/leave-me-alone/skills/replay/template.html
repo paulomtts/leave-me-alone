@@ -50,7 +50,7 @@
   color-scheme:dark}
 /* ===== END OF DESIGN TOKENS ===== Nothing below needs an edit until the data block. */
 
-:root{--r-sm:5px;--r-md:8px;--r-lg:12px;--bar-h:52px;--stuck:120px}
+:root{--r-sm:5px;--r-md:8px;--r-lg:12px;--bar-h:52px;--ctl-end:120px;--stuck:120px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--surface-app);color:var(--text-body);font:400 14px/1.5 var(--font-sans);padding-block:0 40px}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:41;background:var(--surface-card)}
@@ -126,6 +126,9 @@ button,select{font:inherit;color:inherit}
 .head{position:absolute;top:-4px;width:2px;height:16px;background:var(--text-body);border-radius:1px;transition:left .3s}
 .tbar-cap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;font-size:12px;color:var(--text-muted)}
 .tbar-cap b{color:var(--text-body)}
+
+/* On a big screen the time bar stays with the player. On a phone it scrolls away, to leave room for the picture. */
+@media (min-width:901px) and (min-height:700px){.tbar{position:sticky;top:calc(var(--ctl-end) + env(safe-area-inset-top,0px));z-index:29;margin:0;padding:8px 0 6px;background:var(--surface-app)}}
 
 /* main grid */
 .grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:18px;align-items:start;margin-top:14px}
@@ -306,7 +309,7 @@ summary{cursor:pointer;font-weight:600;font-size:13px}
                      recorded       stored by the system while it ran, or printed by it
                      reconstructed  worked out afterwards from the code or from other records
                      code           a fixed rule read in the code, true for every run
-                     planned        not built yet
+                     planned        not built yet. For something nobody decided, change the name to 'Proposed'
                      partly         only for a step: some of it is recorded and some is reconstructed
      kinds         the word shown for each kind of participant. Change the words to fit the system. Keep all five keys, used or not:
                    person, code, data, ai, external.
@@ -322,7 +325,7 @@ summary{cursor:pointer;font-weight:600;font-size:13px}
        arrows      { from, to, label, id }. The page finds the way around the boxes. Every arrow out of a decision needs a label
                    ("yes", "no, try again"). The id is 'from>to' when left out; give one only when two arrows join the same boxes.
      participants  3 to 9, left to right in the order they first act. The names wrap; one or two words read best.
-                   With only a flowchart they are optional.
+                   With only a flowchart they are optional: they fill the "Who" line of the steps that have who.
                      { id, name, sub (optional second line), kind }
      scenarios     1 to 3. One scenario shows no tabs. The first one opens first.
        id          short id
@@ -529,11 +532,11 @@ var WORDS={play:'Play',pause:'Pause',replay:'Replay',restart:'Restart',prev:'Pre
  hint:'Press Play or Space to watch it run. Left and right arrows move one step, Home goes back to the start. You can also click any arrow in the diagram.',
  who:'Who',howLong:'How long',goesIn:'Goes in',does:'What it does',comesOut:'Comes out',why:'Why it matters',hood:'Under the hood',details:'Step details',
  now:'Now',about:'about',at:'at',of:'of',total:'Total',split:'Time of each step',
- keyRecorded:'filled number: recorded',keyReconstructed:'dashed ring: reconstructed',keyPartly:'solid ring: part recorded',keyCode:'grey ring: from the code',keyPlanned:'red dashed ring: planned',
+ keyRecorded:'filled number: recorded',keyReconstructed:'dashed ring: reconstructed',keyPartly:'solid ring: part recorded',keyCode:'grey ring: from the code',keyPlanned:'red dashed ring: {tag}',
  viewSequence:'Messages',viewFlow:'Flowchart',view:'Picture',box:'Box',visits:'Steps here',
  hintFlow:'Press Play or Space to watch it run. Left and right arrows move one step, Home goes back to the start. Click a box to see its step; click it again for the next time the run was there.',
- keyDecision:'a decision',keyEnd:'start or end',keyPath:'the way so far',keyIdle:'not taken',keyCount:'how often the run came here',keyNever:'no run came here',keyPlannedBox:'not built yet',
- notHere:'This run does not come to this box.',elsewhere:'Another run does:',notYet:'planned',
+ keyDecision:'a decision',keyEnd:'start or end',keyPath:'the way so far',keyIdle:'not taken',keyCount:'how often the run came here',keyNever:'no run came here',keyPlannedBox:'{tag}, not in the system',
+ notHere:'This run does not come to this box.',elsewhere:'Another run does:',
  keyAnswer:'dashed arrow: an answer',keyRefuse:'red arrow: a refusal',keySave:'green arrow: saved or succeeded',
  example:'Example: this run is invented. It shows how the player works.'};
 var SHAPES=['step','decision','start','end'];
@@ -679,6 +682,7 @@ if(!R||!VIEWS.length||(hasSeq&&!(R.participants||[]).length)||(VIEWS.indexOf('fl
 
 /* ---------- fixed text ---------- */
 Object.keys(R.words||{}).forEach(function(k){WORDS[k]=R.words[k]});
+['keyPlanned','keyPlannedBox'].forEach(function(k){WORDS[k]=WORDS[k].replace('{tag}',((R.tags&&R.tags.planned&&R.tags.planned.name)||'planned').toLowerCase())});
 var W_=WORDS,LL=R.participants||[],laneOf={},view=VIEWS[0];
 if(hasFlow)ways=R.scenarios.map(function(s){return trace(s.steps,function(){})});
 LL.forEach(function(p,i){laneOf[p.id]=i});
@@ -725,7 +729,9 @@ $('tb-theme').addEventListener('click',function(){setTheme(themes[(themes.indexO
 function measure(){
   var bh=matchMedia('(max-width:640px)').matches?0:Math.round($('topbar').getBoundingClientRect().height);
   root.style.setProperty('--bar-h',bh+'px');
-  root.style.setProperty('--stuck',(bh+Math.round($('ctl').getBoundingClientRect().height))+'px');
+  var end=bh+Math.round($('ctl').getBoundingClientRect().height),bar=$('tbar');
+  root.style.setProperty('--ctl-end',end+'px');
+  root.style.setProperty('--stuck',(end+(getComputedStyle(bar).position==='sticky'?Math.round(bar.getBoundingClientRect().height):0))+'px');
 }
 
 /* ---------- state ---------- */
@@ -1117,7 +1123,7 @@ d.addEventListener('keydown',function(e){
 function redraw(){buildDiagram();mark(false);follow(false)}
 function resized(){measure();var w=$('dg').clientWidth;if(w!==drawnFor){drawnFor=w;redraw()}}
 measure();setScenario(0);setView(view);drawnFor=$('dg').clientWidth;
-if(window.ResizeObserver){var ro=new ResizeObserver(resized);ro.observe($('ctl'));ro.observe($('topbar'));ro.observe($('dg'))}else addEventListener('resize',resized);
+if(window.ResizeObserver){var ro=new ResizeObserver(resized);ro.observe($('ctl'));ro.observe($('topbar'));ro.observe($('tbar'));ro.observe($('dg'))}else addEventListener('resize',resized);
 if(d.fonts&&d.fonts.ready)d.fonts.ready.then(function(){measure();redraw()});
 /* for check.mjs; harmless in the page */
 window.__replay={problems:problems,play:play,stop:stop,go:function(i){go(i,false)},scenario:setScenario,view:setView,pace:function(ms){pace=ms},state:function(){return {idx:idx,playing:playing,n:steps().length,scenario:cur,scenarios:R.scenarios.length,view:view,views:VIEWS,shown:shown}}};

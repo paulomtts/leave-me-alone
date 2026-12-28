@@ -18,7 +18,9 @@ const warn = m => console.log('WARN', m)
 
 // ---------- the file itself ----------
 const html = readFileSync(page, 'utf8')
-const data = html.slice(html.indexOf('var REPLAY'), html.indexOf('END OF DATA'))
+const from = html.indexOf('var REPLAY'), to = html.indexOf('END OF DATA', from) // the comment at the top of the file names the marker too
+if (from < 0 || to < 0) { console.error('The page has no data block: "var REPLAY" and "END OF DATA" must both be there.'); process.exit(2) }
+const data = html.slice(from, to)
 const title = html.match(/<title>([^<]*)<\/title>/)?.[1]
 const looksPrivate = {
   'an email address': /[\w.+-]+@[\w-]+\.[a-z]{2,}/gi,
@@ -87,11 +89,16 @@ const run = async expression => {
   if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text)
   return r.result.value
 }
+let mouseIn = false
 const shot = async (name, full) => {
+  if (mouseIn) { // a box under the mouse is shaded, and the shade takes a moment to go
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 })
+    await new Promise(r => setTimeout(r, 350)); mouseIn = false
+  }
   const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: !!full, ...(full ? { clip: { x: 0, y: 0, width: full.w, height: full.h, scale: 1 } } : {}) })
   writeFileSync(join(out, name + '.png'), Buffer.from(r.data, 'base64'))
 }
-const click = async (x, y) => { for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }) }
+const click = async (x, y) => { mouseIn = true; for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }) }
 const press = async id => {
   const [x, y] = await run(`(() => { const r = document.getElementById('${id}').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] })()`)
   await click(x, y)
@@ -227,11 +234,12 @@ try {
       if (k === 0) await shot(name + '-start')
       const played = await run(PLAY(first ? 1200 : 400))
       if (!played.end || played.seen !== played.n) fail(`${who}: played ${played.seen} of ${played.n} steps`)
+      if (first && !played.scrolls) console.log(`skip ${who}: smooth scrolling was not tested, because the whole picture fits and nothing scrolled`)
       if (first && played.scrolls) {
-        // a jump is one frame; a short smooth scroll can be as few as three
+        // Scrolling without animation moves in 1 frame and must fail. A short smooth scroll on a busy machine can take only 3.
         const frames = Math.round(played.moves / played.scrolls)
         if (frames >= 3) console.log(`ok   ${who}: smooth scrolling, about ${frames} frames for each of ${played.scrolls} scrolls, biggest move ${played.jump} px`)
-        else if (played.fps < 30) warn(`${who}: this machine is busy (${played.fps} frames a second), so smooth scrolling could not be measured. Run the check again later`)
+        else if (played.fps < 30) warn(`${who}: this machine is busy (${played.fps} frames a second), so the smooth-scroll test was skipped. Run the check again later`)
         else fail(`${who}: the diagram jumps instead of scrolling (${frames} frames for each scroll)`)
       }
       const bad = new Set(await run(measure))
