@@ -151,3 +151,34 @@ test('the sketch template keeps the chrome the skill tells the author to keep', 
   assert.ok((template.match(/TEMPLATE: replace/g) || []).length >= 3)
   assert.doesNotMatch(template, /Nomica|Contratos/, 'template carries source-project content')
 })
+
+const replayTemplate = readFileSync(fileURLToPath(new URL('./replay/template.html', import.meta.url)), 'utf8')
+const replayStart = replayTemplate.indexOf('var REPLAY = {')
+const replayEnd = replayTemplate.indexOf('/* ===================================== END OF DATA')
+
+test('replay keeps its honesty rules, its neighbours and the files it names', () => {
+  const source = read('replay')
+  assert.match(source, /^name: replay$/m)
+  for (const tag of ['recorded', 'reconstructed', 'code', 'planned']) assert.ok(source.includes(`| \`${tag}\` |`), tag)
+  for (const neighbour of ['explain', 'walkthrough', 'mockup']) assert.ok(source.includes(`| \`${neighbour}\` |`), neighbour)
+  assert.match(source, /When there is no recorded run/)
+  assert.match(source, /secrets, ids, addresses and personal data/)
+  for (const file of ['template.html', 'check.mjs']) {
+    assert.ok(source.includes(file), file)
+    assert.ok(existsSync(fileURLToPath(new URL(`./replay/${file}`, import.meta.url))), file)
+  }
+  assert.doesNotMatch(source, /\/Users\/|~\/\.|\.cursor\/skills/)
+  assert.match(root, /- `replay` — \/replay/)
+})
+
+test('the replay template has one data block, an invented example and no source-project content', () => {
+  assert.ok(replayStart > 0 && replayEnd > replayStart, 'the data block lost its markers')
+  const replay = new Function(replayTemplate.slice(replayStart, replayEnd) + ';return REPLAY')()
+  assert.equal(replay.example, true, 'the shipped example must say that it is invented')
+  assert.equal(replay.title, replayTemplate.match(/<title>(.*)<\/title>/)[1])
+  assert.ok(replay.scenarios.some(s => s.steps.some(x => x.kind === 'refuse')), 'the example must show a refusal')
+  assert.match(replayTemplate, /DESIGN TOKENS/)
+  assert.match(replayTemplate, /prefers-color-scheme:dark/)
+  assert.match(replayTemplate, /data-theme="dark"/)
+  assert.doesNotMatch(replayTemplate, /Nomica|Meridian|Fatura|Newsreader|Hanken|flow_builder/i)
+})
