@@ -162,6 +162,8 @@ test('replay keeps its honesty rules, its neighbours and the files it names', ()
   for (const tag of ['recorded', 'reconstructed', 'code', 'planned']) assert.ok(source.includes(`| \`${tag}\` |`), tag)
   for (const neighbour of ['explain', 'walkthrough', 'mockup']) assert.ok(source.includes(`| \`${neighbour}\` |`), neighbour)
   assert.match(source, /When there is no recorded run/)
+  assert.match(source, /When the run is a trial or a prototype/)
+  for (const view of ['sequence', 'flowchart']) assert.ok(source.includes(`| ${view} |`), view)
   assert.match(source, /secrets, ids, addresses and personal data/)
   for (const file of ['template.html', 'check.mjs']) {
     assert.ok(source.includes(file), file)
@@ -181,6 +183,19 @@ test('the replay template has one data block, an invented example and no source-
   assert.match(replayTemplate, /prefers-color-scheme:dark/)
   assert.match(replayTemplate, /data-theme="dark"/)
   assert.doesNotMatch(replayTemplate, /Nomica|Meridian|Fatura|Newsreader|Hanken|flow_builder/i)
+})
+
+test('the replay example flow shows a loop, a branch and a way not taken, and every step has a place in it', () => {
+  const { flow, scenarios } = new Function(replayTemplate.slice(replayStart, replayEnd) + ';return REPLAY')()
+  const boxes = new Map(flow.boxes.map(b => [b.id, b])), arrows = new Set(flow.arrows.map(a => a.id ?? `${a.from}>${a.to}`))
+  for (const a of flow.arrows) assert.ok(boxes.has(a.from) && boxes.has(a.to), `${a.from}>${a.to}`)
+  for (const s of scenarios) for (const x of s.steps) {
+    assert.ok(boxes.has(x.box), x.title)
+    for (const id of [].concat(x.arrow ?? [])) assert.ok(arrows.has(id), id)
+  }
+  assert.ok(flow.boxes.some(b => b.kind === 'decision') && flow.boxes.some(b => b.unused))
+  assert.ok(flow.arrows.some(a => boxes.get(a.to).row === boxes.get('charge').row && a.from === 'another'), 'the example lost its loop back')
+  assert.equal(scenarios[0].steps.filter(x => x.box === 'charge').length, 2)
 })
 
 test('brief draws the roadmap, splits by managed session, and stays one recap everywhere else', () => {
