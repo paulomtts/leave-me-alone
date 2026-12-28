@@ -1,0 +1,751 @@
+<!--
+  Replay player: plays one real run as an animated sequence diagram.
+  TEMPLATE: replace three places, and nothing else:
+    1. the <title> just below (same text as REPLAY.title);
+    2. optional: the design tokens, between "DESIGN TOKENS" and "END OF DESIGN TOKENS";
+    3. the data block, between "DATA" and "END OF DATA".
+  No doctype, html, head or body here: the Artifact tool adds them when it publishes.
+-->
+<!-- TEMPLATE: replace the title with a name of two to four words -->
+<title>Order payment replay</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<!-- TEMPLATE: replace (optional) a project's Google Fonts <link> goes here -->
+<style>
+/* Layout: top bar, intro, sticky player, time bar, then diagram (left) and detail panel (right). Under 900px the panel goes below the diagram. */
+
+/* ===== DESIGN TOKENS =====  TEMPLATE: replace (optional) with the project's own colours and fonts.
+   Keep every name. The dark values are written twice: change both copies. Keep the *-soft colours opaque, because labels sit on them. */
+:root{
+  --surface-app:#F4F6F8;--surface-card:#FFFFFF;--surface-sunken:#EDF0F3;--surface-hover:#F1F4F7;
+  --text-body:#1C232B;--text-muted:#4F5A67;--text-on-accent:#FFFFFF;
+  --border-subtle:#E2E6EB;--border-default:#CDD4DC;--border-strong:#A9B4C0;
+  --accent:#2B5F8C;--accent-soft:#E6EFF6;
+  --success:#2F6B4A;--success-soft:#E5F1EA;
+  --warning:#80570F;--warning-soft:#FAF0DA;
+  --danger:#A8383A;--danger-soft:#FBEAEA;
+  --kind-person:#B0781A;--kind-code:#6B7785;--kind-data:#2F6B4A;--kind-ai:#7450A8;--kind-external:#2B5F8C;
+  --font-display:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --font-sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --surface-app:#14181D;--surface-card:#1C2228;--surface-sunken:#12161A;--surface-hover:#252C34;
+  --text-body:#E8ECF0;--text-muted:#AEB8C3;--text-on-accent:#10161C;
+  --border-subtle:#2A323A;--border-default:#3A444F;--border-strong:#5A6673;
+  --accent:#86B4DB;--accent-soft:#24323F;
+  --success:#8CC6A4;--success-soft:#1F3029;
+  --warning:#DDB464;--warning-soft:#332C1C;
+  --danger:#E89A98;--danger-soft:#382526;
+  --kind-person:#DDB464;--kind-code:#93A0AE;--kind-data:#8CC6A4;--kind-ai:#BBA0E2;--kind-external:#86B4DB;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --surface-app:#14181D;--surface-card:#1C2228;--surface-sunken:#12161A;--surface-hover:#252C34;
+  --text-body:#E8ECF0;--text-muted:#AEB8C3;--text-on-accent:#10161C;
+  --border-subtle:#2A323A;--border-default:#3A444F;--border-strong:#5A6673;
+  --accent:#86B4DB;--accent-soft:#24323F;
+  --success:#8CC6A4;--success-soft:#1F3029;
+  --warning:#DDB464;--warning-soft:#332C1C;
+  --danger:#E89A98;--danger-soft:#382526;
+  --kind-person:#DDB464;--kind-code:#93A0AE;--kind-data:#8CC6A4;--kind-ai:#BBA0E2;--kind-external:#86B4DB;
+  color-scheme:dark}
+/* ===== END OF DESIGN TOKENS ===== Nothing below needs an edit until the data block. */
+
+:root{--r-sm:5px;--r-md:8px;--r-lg:12px;--bar-h:52px;--stuck:120px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface-app);color:var(--text-body);font:400 14px/1.5 var(--font-sans);padding-block:0 40px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:41;background:var(--surface-card)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3,h4{text-wrap:balance}
+code{font:400 12px var(--font-mono);overflow-wrap:anywhere}
+button,select{font:inherit;color:inherit}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* top bar */
+.topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:40;background:var(--surface-card);border-bottom:1px solid var(--border-default)}
+.topbar-in{max-width:1560px;margin:0 auto;display:flex;align-items:center;gap:6px 12px;padding-block:9px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.tb-title{font:600 16px/1.2 var(--font-display);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tb-chips{display:flex;gap:6px;min-width:0;overflow:hidden}
+.chip{font:500 11.5px var(--font-mono);border:1px solid var(--border-default);background:var(--surface-sunken);color:var(--text-muted);border-radius:999px;padding:1px 9px;white-space:nowrap}
+.tb-sp{flex:1 1 0}
+.tb-btn{font:500 12.5px var(--font-mono);border:1px solid var(--border-default);background:var(--surface-card);border-radius:var(--r-md);padding:5px 10px;cursor:pointer;white-space:nowrap}
+.tb-btn:hover{background:var(--surface-hover)}
+@media (max-width:640px){.tb-chips{display:none}.topbar{position:static}}
+
+.wrap{max-width:1560px;margin:0 auto;padding-top:18px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.intro{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
+.intro h1{font:600 25px/1.2 var(--font-display);margin:0}
+.lede{color:var(--text-muted);max-width:100ch;margin:0}
+.example{border:1px solid var(--warning);background:var(--warning-soft);color:var(--warning);border-radius:var(--r-md);padding:7px 12px;font-weight:600;margin:0}
+.problems{border:1px solid var(--danger);background:var(--danger-soft);border-radius:var(--r-md);padding:10px 14px;margin-bottom:14px;overflow-wrap:anywhere}
+.problems h2{font-size:14px;margin:0 0 4px;color:var(--danger)}
+.problems ul{margin:0;padding-left:18px}
+.row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.tabs{display:inline-flex;flex-wrap:wrap;gap:1px;border:1px solid var(--border-default);border-radius:var(--r-md);overflow:hidden;background:var(--border-default)}
+.tab{border:0;background:var(--surface-card);padding:6px 12px;cursor:pointer;font-weight:600;font-size:13px;flex:1 0 auto;max-width:100%}
+.tab[aria-selected="true"]{background:var(--accent);color:var(--text-on-accent)}
+.tab:not([aria-selected="true"]):hover{background:var(--surface-hover)}
+.tab:focus-visible{outline-offset:-3px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--text-muted);align-items:center}
+
+/* tags: where a value comes from */
+.tg{display:inline-block;font:700 9.5px/1 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;padding:3px 6px;border-radius:3px;border:1px solid var(--tc);color:var(--tc);background:var(--tb);white-space:nowrap;--tc:var(--text-muted);--tb:var(--surface-sunken)}
+.tg-recorded{--tc:var(--success);--tb:var(--success-soft)}
+.tg-reconstructed{--tc:var(--warning);--tb:var(--warning-soft)}
+.tg-partly{--tc:var(--accent);--tb:var(--accent-soft)}
+.tg-planned{--tc:var(--danger);--tb:var(--danger-soft)}
+
+/* player */
+.ctl{position:sticky;top:calc(var(--bar-h) + env(safe-area-inset-top,0px));z-index:30;background:var(--surface-card);border:1px solid var(--border-default);border-radius:var(--r-lg);padding:10px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.btns{display:flex;gap:6px;align-items:center}
+.pb{min-width:38px;height:36px;border:1px solid var(--border-default);background:var(--surface-card);border-radius:var(--r-md);cursor:pointer;font-weight:600;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.pb:hover:not(:disabled){background:var(--surface-hover)}
+.pb:disabled{opacity:.4;cursor:default}
+.pb.play{background:var(--accent);border-color:transparent;color:var(--text-on-accent);min-width:92px}
+.pb.play:hover:not(:disabled){background:var(--accent);filter:brightness(1.1)}
+.pb svg{width:14px;height:14px;fill:currentColor;flex:none}
+.spd{height:36px;border:1px solid var(--border-default);border-radius:var(--r-md);background:var(--surface-card);padding:0 8px;cursor:pointer}
+.cnt{font:600 12.5px var(--font-mono);color:var(--text-muted);white-space:nowrap}
+.scrubw{flex:1 1 220px;min-width:0;position:relative;padding-bottom:12px}
+.scrub{width:100%;margin:0;accent-color:var(--accent);height:22px;display:block;cursor:pointer}
+.ticks{position:absolute;left:8px;right:8px;bottom:0;height:10px;pointer-events:none}
+.tick{position:absolute;bottom:0;width:2px;height:7px;margin-left:-1px;background:var(--border-strong);border-radius:1px}
+.tick.k-refuse{background:var(--danger)}
+.tick.k-ok{background:var(--success)}
+.tick.cur{background:var(--accent);height:10px}
+.hint{flex:1 0 100%;font-size:12.5px;color:var(--text-muted);margin:0}
+.nowline{display:none;flex:1 0 100%;margin:0;font-weight:600;font-size:13.5px;order:6;min-height:2.6em;line-height:1.3}
+@media (max-width:900px){.nowline{display:block}}
+@media (max-width:640px){.ctl{top:env(safe-area-inset-top,0px)}.hint{display:none}.scrubw{flex:1 0 100%;order:5}}
+
+/* time bar */
+.tbar{margin:12px 0 14px;display:flex;flex-direction:column;gap:5px}
+.tbar-track{position:relative;height:8px;margin-block:4px}
+.seg{position:absolute;top:0;bottom:0;min-width:3px;border-radius:2px;background:var(--border-strong);opacity:.5;transition:opacity .2s;border-right:1px solid var(--surface-app)}
+.seg.wait{background:var(--accent)}
+.seg.on{opacity:1}
+.head{position:absolute;top:-4px;width:2px;height:16px;background:var(--text-body);border-radius:1px;transition:left .3s}
+.tbar-cap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;font-size:12px;color:var(--text-muted)}
+.tbar-cap b{color:var(--text-body)}
+
+/* main grid */
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:18px;align-items:start;margin-top:14px}
+@media (max-width:1100px){.grid{grid-template-columns:minmax(0,1fr) 320px;gap:14px}}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.dg{margin:0;min-width:0}
+.dg-scroll{position:relative;border:1px solid var(--border-default);border-radius:var(--r-lg);background:var(--surface-card);overflow:auto;scrollbar-gutter:stable;max-height:max(380px,calc(100vh - var(--stuck) - 70px));overscroll-behavior:contain}
+@media (max-width:900px){.dg-scroll{max-height:62vh}}
+.dg-head{position:sticky;top:0;z-index:5;background:var(--surface-card);border-bottom:1px solid var(--border-subtle);display:grid;padding-block:7px}
+.lane{margin:0 4px;min-width:0;background:var(--surface-sunken);border:1px solid var(--border-default);border-top:3px solid var(--kc);border-radius:var(--r-sm);padding:5px 5px 6px;text-align:center;display:flex;flex-direction:column;justify-content:center;overflow-wrap:anywhere;hyphens:auto}
+.lane b{font-size:12px;font-weight:600;line-height:1.2}
+.lane span{font-size:11px;line-height:1.25;color:var(--text-muted)}
+.dg svg{display:block}
+.dg figcaption{font-size:12.5px;color:var(--text-muted);margin-top:8px;display:flex;flex-wrap:wrap;gap:3px 14px}
+.cap-key{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.sw{width:14px;height:3px;border-radius:2px;background:var(--kc)}
+
+/* diagram parts */
+.ll{stroke:var(--border-strong);stroke-width:1;stroke-dasharray:3 5}
+.ph{transform:translateX(var(--sx,0px));paint-order:stroke;stroke:var(--surface-card);stroke-width:4px;font:600 11px var(--font-mono);fill:var(--text-muted);letter-spacing:.07em;text-transform:uppercase}
+.phl{stroke:var(--border-default);stroke-width:1}
+.msg{cursor:pointer;opacity:0;pointer-events:none}
+.msg.past,.msg.now{opacity:1;pointer-events:auto;transition:opacity .3s}
+.msg.past{opacity:.8}
+.msg .hit{fill:transparent}
+.msg:hover .hit{fill:var(--surface-hover)}
+.msg.now .hit{fill:var(--accent-soft)}
+.msg:hover .mt{stroke:var(--surface-hover)}
+.ln{fill:none;stroke:var(--accent);stroke-width:1.6}
+.msg.now .ln{stroke-width:2.6}
+.k-answer .ln{stroke-dasharray:6 4;stroke:var(--text-muted)}
+.k-self .ln{stroke:var(--text-muted)}
+.k-refuse .ln{stroke:var(--danger)}
+.k-save .ln,.k-ok .ln{stroke:var(--success)}
+.mt{font:500 13.5px var(--font-sans);fill:var(--text-body);paint-order:stroke;stroke:var(--surface-card);stroke-width:4px;stroke-linejoin:round}
+.msg.now .mt{font-weight:700;stroke:var(--accent-soft)}
+.k-refuse .mt{fill:var(--danger)}
+.ah-a{fill:var(--accent)}.ah-m{fill:var(--text-muted)}.ah-d{fill:var(--danger)}.ah-s{fill:var(--success)}
+.bd{fill:var(--surface-card);stroke:var(--accent);stroke-width:1.5}
+.bn{font:700 10.5px var(--font-mono);fill:var(--accent);text-anchor:middle}
+.t-recorded .bd{fill:var(--accent)}.t-recorded .bn{fill:var(--text-on-accent)}
+.t-reconstructed .bd{stroke-dasharray:2.5 2.5}
+.t-code .bd{stroke:var(--text-muted)}.t-code .bn{fill:var(--text-muted)}
+.t-planned .bd{stroke:var(--danger);stroke-dasharray:2.5 2.5}.t-planned .bn{fill:var(--danger)}
+.msg.now .bd{stroke-width:2.5}
+.pop .lnw{animation:grow .55s ease-out}
+.pop.rev .lnw{animation-name:growr}
+.pop .mt{animation:fade .5s ease-out}
+@keyframes grow{from{clip-path:inset(-10px 100% -10px 0)}to{clip-path:inset(-10px -10px -10px 0)}}
+@keyframes growr{from{clip-path:inset(-10px 0 -10px 100%)}to{clip-path:inset(-10px 0 -10px -10px)}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+
+/* detail panel */
+.panel{background:var(--surface-card);border:1px solid var(--border-default);border-radius:var(--r-lg);min-width:0;position:sticky;top:calc(var(--stuck) + 10px);max-height:calc(100vh - var(--stuck) - 24px);overflow:auto;overscroll-behavior:contain;padding:16px 16px 18px;display:flex;flex-direction:column;gap:14px;overflow-wrap:anywhere}
+.panel>*{flex:none}
+@media (max-width:900px){.panel{position:static;max-height:none;overflow:visible}}
+.p-top{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;justify-content:space-between}
+.p-no{font:600 11.5px var(--font-mono);color:var(--text-muted)}
+.panel h2{font:600 20px/1.25 var(--font-display);margin:0}
+.who{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px;margin:0;padding:10px 12px;background:var(--surface-sunken);border-radius:var(--r-md)}
+.who dt,.sec h3{font:600 10.5px/1.5 var(--font-mono);letter-spacing:.07em;text-transform:uppercase;color:var(--text-muted)}
+.who dt{padding-top:2px}
+.who dd{margin:0;min-width:0}
+.who small{font-size:inherit;color:var(--text-muted)}
+.sec{display:flex;flex-direction:column;gap:8px;min-width:0}
+.sec h3{margin:0}
+.blk{border:1px solid var(--border-subtle);border-left:3px solid var(--border-strong);border-radius:var(--r-sm);padding:8px 10px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.b-recorded{border-left-color:var(--success)}
+.b-reconstructed{border-left-color:var(--warning);border-left-style:dashed}
+.b-planned{border-left-color:var(--danger);background:var(--danger-soft)}
+.blk .tg{align-self:flex-start}
+.blk h4{margin:0;font-size:13px;font-weight:600}
+.blk p,.why p{margin:0}
+blockquote{margin:0;padding:6px 10px;background:var(--surface-sunken);border-radius:var(--r-sm);font-size:13.5px;line-height:1.45;white-space:pre-wrap}
+.blk ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:3px}
+.blk dl{margin:0;display:grid;grid-template-columns:minmax(80px,2fr) 3fr;gap:4px 10px;font-size:13px}
+.blk dt{color:var(--text-muted);font-weight:600;min-width:0}
+.blk dd{margin:0;min-width:0}
+.chipsrow{display:flex;flex-wrap:wrap;gap:6px}
+.pchip{border:1px solid var(--border-default);border-radius:14px;padding:2px 10px;font-size:12.5px}
+.why{background:var(--accent-soft);border-radius:var(--r-md);padding:10px 12px;gap:4px}
+.why h3{color:var(--accent)}
+details{border:1px solid var(--border-default);border-radius:var(--r-md);padding:8px 12px}
+summary{cursor:pointer;font-weight:600;font-size:13px}
+.hood{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px;font-size:12.5px}
+.hood span{display:block;color:var(--text-muted)}
+.foot{margin:18px 0 0;font-size:12.5px;color:var(--text-muted);max-width:100ch}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+</style>
+
+<header class="topbar" id="topbar"><div class="topbar-in">
+  <p class="tb-title" id="tb-title"></p><span class="tb-chips" id="tb-chips"></span><span class="tb-sp"></span>
+  <button class="tb-btn" id="tb-theme" type="button"></button>
+</div></header>
+
+<div class="wrap">
+<div class="intro">
+  <p class="example" id="example" hidden></p>
+  <h1 id="heading"></h1>
+  <p class="lede" id="lede"></p>
+  <div class="row"><div class="tabs" role="tablist" id="tabs" hidden></div><div class="legend" id="legend"></div></div>
+</div>
+<div class="problems" id="problems" role="alert" hidden></div>
+<div id="stage">
+<div class="ctl" id="ctl" role="group">
+  <div class="btns">
+    <button class="pb" id="b-restart" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button>
+    <button class="pb" id="b-prev" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 2 3 8l7 6z"/></svg></button>
+    <button class="pb play" id="b-play" type="button"><svg viewBox="0 0 16 16" aria-hidden="true" id="ic-play"><path d="M4 2v12l10-6z"/></svg><span id="t-play"></span></button>
+    <button class="pb" id="b-next" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2l7 6-7 6z"/></svg></button>
+  </div>
+  <select class="spd" id="speed"><option value="0.5"></option><option value="1" selected>1x</option><option value="2">2x</option></select>
+  <span class="cnt" id="count"></span><span class="vh" id="say" aria-live="polite"></span>
+  <div class="scrubw"><input class="scrub" id="scrub" type="range" min="0" max="1" step="1" value="0"><div class="ticks" id="ticks" aria-hidden="true"></div></div>
+  <p class="nowline" id="nowline" aria-hidden="true"></p>
+  <p class="hint" id="hint"></p>
+</div>
+<div class="tbar" id="tbar"><div class="tbar-track" id="tbar-track" aria-hidden="true"></div><div class="tbar-cap"><span id="tbar-now"></span><span id="tbar-note"></span></div></div>
+<div class="grid" id="grid">
+  <figure class="dg"><div class="dg-scroll" id="dg" tabindex="-1"><div id="dg-inner"><div class="dg-head" id="dg-head"></div><div id="dg-body"></div></div></div><figcaption id="dg-cap"></figcaption></figure>
+  <aside class="panel" id="panel"></aside>
+</div>
+</div>
+<p class="foot" id="foot"></p>
+</div>
+
+<script>
+/* ========================================= DATA =========================================
+   TEMPLATE: replace this object. It holds all the content of the page. The page checks it when it loads and
+   lists any mistake in a red box, so open the page once after each edit.
+
+   Text fields take plain text, plus **bold** and `code`. HTML is shown as written, not run.
+   Do not write a closing script tag inside a string: split it as '<' + '/script>'.
+
+   REPLAY
+     example       true only in the shipped example. It prints "invented" on the page. Delete the line for a real run.
+     lang          language code of the page text: 'en', 'pt-BR'...
+     title         page name, two to four words. The same text goes in the <title> tag at the top of the file.
+     chips         0 to 3 short facts for the top bar: the date of the run, the environment.
+     heading       one line: what the reader is about to watch.
+     intro         two or three sentences: what ran, how long it took, and that names were changed if they were.
+     footnote      which parts are recorded and in what (which log, which table), and which are not.
+     tags          the word shown for each tag, and what it means. Translate the words, keep the keys.
+                     recorded       stored by the system while it ran, or printed by it
+                     reconstructed  worked out afterwards from the code or from other records
+                     code           a fixed rule read in the code, true for every run
+                     planned        not built yet
+                     partly         only for a step: some of it is recorded and some is reconstructed
+     kinds         the word shown for each kind of participant. Change the words to fit the system. Keep all five keys, used or not:
+                   person, code, data, ai, external.
+     words         optional: translations of the fixed labels. The keys are in WORDS, at the top of the engine.
+     participants  3 to 9, left to right in the order they first act. The names wrap; one or two words read best.
+                     { id, name, sub (optional second line), kind }
+     scenarios     1 to 3. One scenario shows no tabs. The first one opens first.
+       id          short id
+       tab         label of the tab: what happened and how long it took
+       time        optional. Leave it out when no time was recorded: the time bar goes away.
+         total     seconds, as a number (0.25 is 250 ms, 300 is 5 min)
+         totalTag  where the total comes from (a tag)
+         splitTag  where the times of the steps come from (a tag)
+         waiting   optional list of phase names to colour, for example the ones that wait for another system
+         note      optional sentence next to the bar: what the coloured parts mean
+       steps       5 to 25 (aim for 8 to 20), in the order they happened
+         from, to  participant ids. The same id twice draws a step that a participant does on its own.
+         kind      call    a request or a message (default)
+                   answer  a result that comes back
+                   refuse  a refusal, an error or a decline. Point it back at whoever has to react
+                   save    something is written
+                   ok      a success that comes back
+         phase     name of the part of the run. The steps of one phase follow each other.
+         at        seconds from the start, as a number. Needed on every step when the scenario has a time.
+         tag       where the step itself comes from: recorded, reconstructed, code, planned or partly
+         label     the text on the arrow. It wraps. Aim for 40 characters or fewer.
+         title     heading of the detail panel: a short sentence
+         who       optional id of the participant that does the work. Left out, it is the "from" one.
+         takes     { text, tag }: how long it took. Leave it out when nobody knows.
+         in        what goes in: a list of blocks. Leave it out when there is nothing to say but the step before
+         does      what the step does: a list of blocks
+         out       what comes out: a list of blocks. Leave it out when the next step shows it
+         why       one or two sentences: why the reader should care about this step
+         hood      optional "Under the hood": [{ where: file or table, what: function, constant or column, note }]
+
+     A block is any mix of:
+       { tag, head: small heading, text: a paragraph, quote: words copied from the record, with ... where you cut, list: [text, ...],
+         facts: [[name, value], ...], chips: [text, ...] }
+     A block that shows a value (quote, facts, chips, or a list in "in" or "out") must have a tag.
+     A step tagged recorded or partly must hold at least one recorded block. */
+var REPLAY = {
+  example: true,
+  lang: 'en',
+  title: 'Order payment replay',
+  chips: ['Example shop', 'one order'],
+  heading: 'One online order, from the button to the receipt',
+  intro: 'A customer pays for a basket. The bank declines the first card, and the shop lets the customer try another one. Each arrow is one message between the parts of the shop. The panel says what goes in, what the step does, what comes out and why it matters.',
+  footnote: 'In a real page, this line says where the evidence is: which log, which table, which trace. It also says what nobody recorded.',
+  tags: {
+    recorded: { name: 'Recorded', means: 'stored during the run' },
+    reconstructed: { name: 'Reconstructed', means: 'worked out afterwards' },
+    code: { name: 'From the code', means: 'a fixed rule' },
+    planned: { name: 'Planned', means: 'not built yet' },
+    partly: { name: 'Part recorded', means: 'some of each' }
+  },
+  kinds: { person: 'person', code: 'our code', data: 'database', ai: 'AI model', external: 'outside service' },
+  participants: [
+    { id: 'customer', name: 'Customer', kind: 'person' },
+    { id: 'page', name: 'Checkout page', sub: 'browser', kind: 'code' },
+    { id: 'shop', name: 'Shop server', sub: 'orders', kind: 'code' },
+    { id: 'db', name: 'Order database', kind: 'data' },
+    { id: 'bank', name: 'Payment provider', kind: 'external' }
+  ],
+  scenarios: [
+    {
+      id: 'retry', tab: 'Declined, then paid, 48 s',
+      time: { total: 48.2, totalTag: 'recorded', splitTag: 'reconstructed', waiting: ['Charge the card', 'Try again'], note: 'Coloured parts wait for the payment provider or the customer.' },
+      steps: [
+        { from: 'customer', to: 'page', kind: 'call', phase: 'Place the order', at: 0, tag: 'recorded',
+          label: 'Clicks "Pay now"', title: 'The customer clicks "Pay now"',
+          in: [{ tag: 'recorded', head: 'The basket', facts: [['Items', '2'], ['Total', '$64.00']] }],
+          does: [{ text: 'The page locks the button and sends the order. A second click does nothing.' }],
+          out: [{ text: 'One request to the shop server.' }],
+          why: 'The locked button is the first guard against paying twice.',
+          hood: [{ where: 'web/checkout.js', what: 'onPay', note: 'Disables the button.' }] },
+        { from: 'page', to: 'shop', kind: 'call', phase: 'Place the order', at: 0.1, tag: 'recorded',
+          label: 'Create order, with a one-time key', title: 'The page asks for an order',
+          takes: { text: 'About 0.1 s', tag: 'reconstructed' },
+          in: [{ tag: 'recorded', head: 'As written in the request log', facts: [['Route', 'POST /orders'], ['Items', '2']] }],
+          does: [{ text: 'The request carries a **one-time key**. If the same key comes twice, the shop returns the first order.' }],
+          why: 'A lost connection can send the request twice. The key keeps it at one order.',
+          hood: [{ where: 'server/orders.py', what: 'create_order, IDEMPOTENCY_TTL', note: 'The key is kept for one day.' }] },
+        { from: 'shop', to: 'shop', kind: 'call', phase: 'Place the order', at: 0.2, tag: 'code',
+          label: 'Check prices and stock again', title: 'The server does not trust the page',
+          takes: { text: 'A few milliseconds', tag: 'reconstructed' },
+          in: [{ text: 'The items and the total that the page sent.' }],
+          does: [{ tag: 'code', head: 'The rule', list: ['Read every price again from the catalogue.', 'Refuse the order if the total is different.', 'Refuse it if an item is sold out.'] }],
+          out: [{ tag: 'reconstructed', text: 'The check passed. The next step could not run without it.' }],
+          why: 'Anyone can change the numbers in a browser. Only the server decides the price.' },
+        { from: 'shop', to: 'db', kind: 'save', phase: 'Place the order', at: 0.3, tag: 'recorded',
+          label: 'Save the order as "waiting for payment"', title: 'The order is saved before any money moves',
+          in: [{ text: 'The checked order.' }],
+          does: [{ text: 'One row for the order and one per item, in a single transaction. The stock is held for 15 minutes.' }],
+          out: [{ tag: 'recorded', head: 'The row', facts: [['Status', 'waiting for payment'], ['Total', '$64.00']] }],
+          why: 'If anything fails after this point, there is an order to come back to.',
+          hood: [{ where: 'table orders', what: 'status, total, held_until', note: '' }] },
+        { from: 'shop', to: 'bank', kind: 'call', phase: 'Charge the card', at: 0.4, tag: 'recorded',
+          label: 'Charge $64.00', title: 'The shop asks the provider to charge the card',
+          takes: { text: '1.9 s until the answer', tag: 'recorded' },
+          in: [{ tag: 'recorded', head: 'What was sent', facts: [['Amount', '$64.00'], ['Card', 'a token, never the number']] }],
+          does: [{ text: 'The provider talks to the bank that issued the card.' }],
+          why: 'This is the slowest part of the run that the shop starts, and the shop does not control it.' },
+        { from: 'bank', to: 'shop', kind: 'refuse', phase: 'Charge the card', at: 2.3, tag: 'recorded',
+          label: 'Declined: not enough funds', title: 'The bank says no',
+          does: [{ text: 'The bank refuses. No money moves.' }],
+          out: [{ tag: 'recorded', head: 'The answer', facts: [['Result', 'declined'], ['Reason', 'insufficient_funds']] }],
+          why: 'A decline is a normal answer, not a crash. The order stays open.' },
+        { from: 'shop', to: 'page', kind: 'refuse', phase: 'Try again', at: 2.4, tag: 'partly',
+          label: 'Not paid: ask for another card', title: 'The customer gets a second chance',
+          in: [{ tag: 'recorded', head: 'Reason received', chips: ['insufficient_funds'] }],
+          does: [{ tag: 'code', head: 'The rule', text: 'After a decline the customer may try up to three cards. The order and the held stock stay.' }],
+          out: [{ tag: 'reconstructed', head: 'What the page showed (worked out from the text file)', quote: 'Your card was declined. You have not been charged. Try another card.' },
+                { tag: 'planned', text: 'Offer to pay in parts after a decline.' }],
+          why: 'The message says that no money was taken. That is the first thing the customer wants to know.' },
+        { from: 'customer', to: 'page', kind: 'call', phase: 'Try again', at: 44.8, tag: 'recorded',
+          label: 'Enters another card', title: 'The customer tries another card',
+          takes: { text: '42 s to find another card', tag: 'reconstructed' },
+          in: [{ tag: 'recorded', head: 'The second try', facts: [['Try', '2 of 3']] }],
+          does: [{ text: 'The page sends the new card token for the **same** order.' }],
+          out: [{ text: 'A second charge for the order that already exists.' }],
+          why: 'Most of the 48 seconds are here. The system was idle.' },
+        { from: 'shop', to: 'bank', kind: 'call', phase: 'Charge again', at: 45, tag: 'recorded',
+          label: 'Charge $64.00, second try', title: 'The shop charges the new card',
+          takes: { text: '2.7 s until the answer', tag: 'recorded' },
+          in: [{ tag: 'recorded', facts: [['Amount', '$64.00'], ['Try', '2']] }],
+          does: [{ text: 'The same call as before, with the new card token.' }],
+          why: 'The amount comes from the saved order, so it cannot change between tries.' },
+        { from: 'bank', to: 'shop', kind: 'ok', phase: 'Charge again', at: 47.7, tag: 'recorded',
+          label: 'Approved', title: 'The bank approves the charge',
+          does: [{ text: 'The provider reserves the money and returns a payment reference.' }],
+          out: [{ tag: 'recorded', head: 'The answer', facts: [['Result', 'approved']] }],
+          why: 'From this moment, the shop owes the customer an order.' },
+        { from: 'shop', to: 'db', kind: 'save', phase: 'Finish', at: 47.8, tag: 'recorded',
+          label: 'Mark the order as paid', title: 'The order becomes paid',
+          does: [{ text: 'The status and the payment reference are saved together, and the held stock becomes sold stock.' }],
+          out: [{ tag: 'recorded', facts: [['Status', 'paid'], ['Tries', '2']] }],
+          why: 'The warehouse reads this row. Without it, a paid order never ships.' },
+        { from: 'shop', to: 'customer', kind: 'ok', phase: 'Finish', at: 48.2, tag: 'recorded',
+          label: 'Receipt', title: 'The customer sees the receipt',
+          does: [{ text: 'The page shows the receipt, and the shop puts an email in the sending queue.' }],
+          out: [{ tag: 'recorded', head: 'Subject of the email', quote: 'Thank you, your order is on its way' }],
+          why: 'The declined try does not appear on the receipt. It is only in the records.' }
+      ]
+    },
+    {
+      id: 'first', tab: 'Paid at once, 2.6 s',
+      time: { total: 2.6, totalTag: 'recorded', splitTag: 'reconstructed', waiting: ['Charge the card'], note: 'The coloured part waits for the payment provider.' },
+      steps: [
+        { from: 'customer', to: 'page', phase: 'Place the order', at: 0, tag: 'recorded', label: 'Clicks "Pay now"', title: 'The customer clicks "Pay now"',
+          in: [{ tag: 'recorded', head: 'The basket', facts: [['Items', '1'], ['Total', '$18.00']] }],
+          does: [{ text: 'The same start as in the other run.' }], out: [{ text: 'One request to the shop server.' }],
+          why: 'Compare the two runs: the first four steps are the same.' },
+        { from: 'page', to: 'shop', phase: 'Place the order', at: 0.1, tag: 'recorded', label: 'Create order', title: 'The page asks for an order',
+          in: [{ tag: 'recorded', facts: [['Route', 'POST /orders'], ['Items', '1']] }],
+          does: [{ text: 'The server checks prices and stock again.' }], out: [{ text: 'A checked order.' }],
+          why: 'The server decides the price, not the page.' },
+        { from: 'shop', to: 'db', kind: 'save', phase: 'Place the order', at: 0.3, tag: 'recorded', label: 'Save the order', title: 'The order is saved',
+          in: [{ text: 'The checked order.' }], does: [{ text: 'One transaction, as before.' }],
+          out: [{ tag: 'recorded', facts: [['Status', 'waiting for payment']] }], why: 'The order exists before any money moves.' },
+        { from: 'shop', to: 'bank', phase: 'Charge the card', at: 0.4, tag: 'recorded', label: 'Charge $18.00', title: 'The shop charges the card',
+          takes: { text: '1.8 s until the answer', tag: 'recorded' },
+          in: [{ tag: 'recorded', facts: [['Amount', '$18.00']] }], does: [{ text: 'The provider talks to the bank.' }],
+          why: 'This is most of the waiting time.' },
+        { from: 'bank', to: 'shop', kind: 'ok', phase: 'Charge the card', at: 2.2, tag: 'recorded', label: 'Approved', title: 'The bank approves',
+          does: [{ text: 'The provider reserves the money.' }],
+          out: [{ tag: 'recorded', facts: [['Result', 'approved']] }], why: 'No second try is needed.' },
+        { from: 'shop', to: 'customer', kind: 'ok', phase: 'Finish', at: 2.6, tag: 'recorded', label: 'Receipt', title: 'The customer sees the receipt',
+          does: [{ text: 'The order is marked as paid and the receipt is shown.' }],
+          out: [{ tag: 'recorded', facts: [['Status', 'paid'], ['Tries', '1']] }], why: 'The run without the decline is 18 times shorter, and almost all of the difference is the customer looking for a card.' }
+      ]
+    }
+  ]
+};
+/* ===================================== END OF DATA ===================================== */
+</script>
+
+<script>
+/* ENGINE. No edits needed below this line. */
+(function(){
+'use strict';
+var WORDS={play:'Play',pause:'Pause',replay:'Replay',restart:'Restart',prev:'Previous step',next:'Next step',speed:'Speed',slow:'Slow',player:'Player',
+ step:'Step {n} of {m}',scenario:'Scenario',theme:'Theme',system:'system',light:'light',dark:'dark',
+ hint:'Press Play or Space to watch it run. Left and right arrows move one step, Home goes back to the start. You can also click any arrow in the diagram.',
+ who:'Who',howLong:'How long',goesIn:'Goes in',does:'What it does',comesOut:'Comes out',why:'Why it matters',hood:'Under the hood',details:'Step details',
+ now:'Now',about:'about',at:'at',of:'of',total:'Total',split:'Time of each step',
+ keyRecorded:'filled number: recorded',keyReconstructed:'dashed ring: reconstructed',keyPartly:'solid ring: part recorded',keyCode:'grey ring: from the code',keyPlanned:'red dashed ring: planned',
+ keyAnswer:'dashed arrow: an answer',keyRefuse:'red arrow: a refusal',keySave:'green arrow: saved or succeeded',
+ example:'Example: this run is invented. It shows how the player works.'};
+var KINDS=['person','code','data','ai','external'],TAGS=['recorded','reconstructed','code','planned','partly'],MOVES=['call','answer','refuse','save','ok'];
+var d=document,root=d.documentElement,R=window.REPLAY;
+var $=function(i){return d.getElementById(i)};
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function md(s){return esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')}
+function sget(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function sset(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function reduced(){return matchMedia('(prefers-reduced-motion: reduce)').matches}
+function showProblems(list){
+  if(!list.length)return;
+  $('problems').hidden=false;
+  $('problems').innerHTML='<h2>'+list.length+' to fix in the data block</h2><ul>'+list.map(function(p){return '<li>'+esc(p)+'</li>'}).join('')+'</ul>';
+  if(window.console)console.error('replay data: '+list.join(' | '));
+}
+
+/* ---------- check the data ---------- */
+function check(){
+  var out=[],P={};
+  function bad(m){out.push(m)}
+  if(!R||typeof R!=='object')return ['The data block did not load. It has a syntax error: open the browser console to see the line.'];
+  ['title','heading','intro','footnote'].forEach(function(k){if(!R[k])bad(k+' is missing')});
+  TAGS.forEach(function(t){if(!R.tags||!R.tags[t]||!R.tags[t].name)bad('tags.'+t+'.name is missing')});
+  KINDS.forEach(function(k){if(!R.kinds||!R.kinds[k])bad('kinds.'+k+' is missing')});
+  var ps=R.participants||[],ss=R.scenarios||[];
+  if(ps.length<3||ps.length>9)bad('participants: there are '+ps.length+', use 3 to 9');
+  ps.forEach(function(p){if(!p.id||!p.name)bad('a participant has no id or no name');if(P[p.id])bad('participant id "'+p.id+'" is used twice');P[p.id]=1;if(KINDS.indexOf(p.kind)<0)bad('participant "'+p.id+'": unknown kind "'+p.kind+'"')});
+  if(!ss.length||ss.length>3)bad('scenarios: there are '+ss.length+', use 1 to 3');
+  ps.forEach(function(p){if(!ss.some(function(s){return (s.steps||[]).some(function(x){return x.from===p.id||x.to===p.id})}))bad('participant "'+p.id+'" is in no step: remove it')});
+  ss.forEach(function(s){
+    var st=s.steps||[],last=-1,seenPh={},prevPh=null;
+    if(!s.id||(ss.length>1&&!s.tab))bad('a scenario has no id or no tab');
+    if(st.length<5||st.length>25)bad(s.id+': there are '+st.length+' steps, use 5 to 25');
+    if(s.time){
+      if(!(s.time.total>0))bad(s.id+': time.total must be a number of seconds');
+      ['totalTag','splitTag'].forEach(function(k){if(TAGS.indexOf(s.time[k])<0)bad(s.id+': time.'+k+' is not a tag')});
+      (s.time.waiting||[]).forEach(function(w){if(!st.some(function(x){return x.phase===w}))bad(s.id+': time.waiting names the phase "'+w+'", which no step has')});
+    }
+    st.forEach(function(x,i){
+      var w=s.id+' step '+(i+1)+': ',recorded=false;
+      ['from','to'].forEach(function(k){if(!P[x[k]])bad(w+k+' "'+x[k]+'" is not a participant')});
+      if(x.who&&!P[x.who])bad(w+'who "'+x.who+'" is not a participant');
+      if(x.kind&&MOVES.indexOf(x.kind)<0)bad(w+'unknown kind "'+x.kind+'"');
+      if(TAGS.indexOf(x.tag)<0)bad(w+'unknown tag "'+x.tag+'"');
+      ['label','title','phase','why'].forEach(function(k){if(!x[k])bad(w+k+' is missing')});
+      if(x.phase!==prevPh){if(seenPh[x.phase])bad(w+'the phase "'+x.phase+'" comes back after another one: give it another name');seenPh[x.phase]=1;prevPh=x.phase}
+      if(s.time){if(typeof x.at!=='number')bad(w+'at is missing');else{if(x.at<last)bad(w+'at goes back in time');if(x.at>s.time.total)bad(w+'at is after the total');last=x.at}}
+      if(x.takes&&(!x.takes.text||TAGS.indexOf(x.takes.tag)<0))bad(w+'takes needs a text and a tag');
+      ['in','does','out'].forEach(function(k){
+        if(!Array.isArray(x[k])||!x[k].length){if(k==='does')bad(w+k+' is missing');else if(x[k]&&!Array.isArray(x[k]))bad(w+k+' must be a list');return}
+        x[k].forEach(function(b){
+          if(b.tag&&(TAGS.indexOf(b.tag)<0||b.tag==='partly'))bad(w+'a block in "'+k+'" has the tag "'+b.tag+'"');
+          if(b.tag==='recorded')recorded=true;
+          if(!b.tag&&(b.quote||b.facts||b.chips||(b.list&&k!=='does')))bad(w+'a block in "'+k+'" shows a value without a tag');
+        });
+      });
+      if((x.tag==='recorded'||x.tag==='partly')&&!recorded)bad(w+'it is tagged '+x.tag+', but no block shows what was recorded');
+    });
+  });
+  return out;
+}
+var problems=check();
+showProblems(problems);
+if(!R||!R.participants||!R.participants.length||!R.scenarios||!R.scenarios.length||R.scenarios.some(function(s){return !s.steps||!s.steps.length})){$('stage').hidden=true;window.__replay={problems:problems};return}
+
+/* ---------- fixed text ---------- */
+Object.keys(R.words||{}).forEach(function(k){WORDS[k]=R.words[k]});
+var W_=WORDS,LL=R.participants,laneOf={};
+LL.forEach(function(p,i){laneOf[p.id]=i});
+function lane(id){return laneOf[id]===undefined?0:laneOf[id]}
+function tagName(t){return (R.tags&&R.tags[t]&&R.tags[t].name)||t||'?'}
+function tag(t){return '<span class="tg tg-'+esc(t)+'">'+esc(tagName(t))+'</span>'}
+function kindName(k){return (R.kinds&&R.kinds[k])||k}
+if(R.lang)root.lang=R.lang;
+$('tb-title').textContent=R.title||'';
+$('tb-chips').innerHTML=(R.chips||[]).map(function(c){return '<span class="chip">'+esc(c)+'</span>'}).join('');
+$('heading').textContent=R.heading||'';$('lede').innerHTML=md(R.intro||'');$('foot').innerHTML=md(R.footnote||'');
+if(R.example){$('example').hidden=false;$('example').textContent=W_.example}
+var usedTags={},usedMoves={},usedStep={};
+R.scenarios.forEach(function(s){
+  if(s.time){usedTags[s.time.totalTag]=usedTags[s.time.splitTag]=1}
+  s.steps.forEach(function(x){usedStep[x.tag]=usedTags[x.tag]=1;usedMoves[x.kind||'call']=1;if(x.takes)usedTags[x.takes.tag]=1;
+    [].concat(x['in']||[],x.does||[],x.out||[]).forEach(function(b){if(b.tag)usedTags[b.tag]=1})})});
+$('legend').innerHTML=TAGS.filter(function(t){return usedTags[t]}).map(function(t){return '<span>'+tag(t)+' '+esc((R.tags&&R.tags[t]&&R.tags[t].means)||'')+'</span>'}).join('');
+$('ctl').setAttribute('aria-label',W_.player);$('panel').setAttribute('aria-label',W_.details);$('scrub').setAttribute('aria-label',W_.step.replace(/\s*\{.*$/,''));
+$('speed').setAttribute('aria-label',W_.speed);$('speed').options[0].textContent=W_.slow;$('hint').textContent=W_.hint;
+[['b-restart',W_.restart],['b-prev',W_.prev],['b-next',W_.next]].forEach(function(p){$(p[0]).setAttribute('aria-label',p[1]);$(p[0]).title=p[1]});
+function ring(t){return '<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" class="t-'+t+'"><circle class="bd" cx="9" cy="9" r="7"/></svg>'}
+function arrow(k){return '<svg width="30" height="8" viewBox="0 0 30 8" aria-hidden="true" class="k-'+k+'"><path class="ln" d="M0 4h30"/></svg>'}
+$('dg-cap').innerHTML=[['recorded','keyRecorded'],['reconstructed','keyReconstructed'],['partly','keyPartly'],['code','keyCode'],['planned','keyPlanned']].filter(function(p){return usedStep[p[0]]}).map(function(p){return '<span class="cap-key">'+ring(p[0])+esc(W_[p[1]])+'</span>'}).join('')+
+  (usedMoves.answer?'<span class="cap-key">'+arrow('answer')+esc(W_.keyAnswer)+'</span>':'')+(usedMoves.refuse?'<span class="cap-key">'+arrow('refuse')+esc(W_.keyRefuse)+'</span>':'')+(usedMoves.save||usedMoves.ok?'<span class="cap-key">'+arrow('save')+esc(W_.keySave)+'</span>':'')+
+  KINDS.filter(function(k){return LL.some(function(p){return p.kind===k})}).map(function(k){return '<span class="cap-key"><i class="sw" style="--kc:var(--kind-'+k+')"></i>'+esc(kindName(k))+'</span>'}).join('');
+
+/* ---------- theme ---------- */
+var themes=['system','light','dark'],theme=sget('replay-theme');
+function setTheme(n){theme=n;if(n==='system')root.removeAttribute('data-theme');else root.setAttribute('data-theme',n);$('tb-theme').textContent=W_.theme+': '+W_[n]}
+if(themes.indexOf(theme)>0)setTheme(theme);else{theme='system';$('tb-theme').textContent=W_.theme+': '+W_.system}
+$('tb-theme').addEventListener('click',function(){setTheme(themes[(themes.indexOf(theme)+1)%3]);sset('replay-theme',theme)});
+function measure(){
+  var bh=matchMedia('(max-width:640px)').matches?0:Math.round($('topbar').getBoundingClientRect().height);
+  root.style.setProperty('--bar-h',bh+'px');
+  root.style.setProperty('--stuck',(bh+Math.round($('ctl').getBoundingClientRect().height))+'px');
+}
+
+/* ---------- state ---------- */
+var cur=0,idx=0,playing=false,timer=null,pace=6500,W=0,layout=[];
+function S(){return R.scenarios[cur]}
+function steps(){return S().steps}
+function secs(x){
+  if(x===0)return '0 s';
+  if(x<.9995){var ms=x*1000;return (ms<10?+ms.toPrecision(2):Math.round(ms))+' ms'}
+  if(x<100)return (Math.round(x*10)/10)+' s';
+  if(x<3600){var m=Math.floor(Math.round(x)/60),r=Math.round(x)%60;return m+' min'+(r?' '+r+' s':'')}
+  var h=Math.floor(Math.round(x/60)/60),q=Math.round(x/60)%60;return h+' h'+(q?' '+q+' min':'');
+}
+function stepText(i){return W_.step.replace('{n}',i+1).replace('{m}',steps().length)}
+
+/* ---------- diagram. Drawn in real pixels, so the text keeps its size and can be measured and wrapped ---------- */
+var GUT=32,MINCOL=98,LH=16,PHROW=32,LABMAX=250,DX=0,pen=d.createElement('canvas').getContext('2d');
+function lx(i){return GUT+DX*(i+.5)}
+function width(t){return pen.measureText(t).width}
+function wrap(t,max){
+  var lines=[],line='';
+  String(t).split(/\s+/).forEach(function(w){
+    while(width(w)>max&&w.length>1){
+      if(line){lines.push(line);line=''}
+      var n=w.length;while(n>1&&width(w.slice(0,n))>max)n--;
+      lines.push(w.slice(0,n));w=w.slice(n)}
+    if(!w)return;
+    if(line&&width(line+' '+w)>max){lines.push(line);line=w}else line=line?line+' '+w:w;
+  });
+  if(line)lines.push(line);
+  return lines;
+}
+function buildDiagram(){
+  var st=steps(),N=LL.length,y=8,lastPh=null,b='';
+  W=Math.max($('dg').clientWidth,GUT+N*MINCOL+4);DX=(W-GUT-4)/N;layout=[];
+  pen.font='700 13.5px '+getComputedStyle(d.body).fontFamily;
+  $('dg-inner').style.width=W+'px';
+  $('dg-head').style.cssText='padding-left:'+GUT+'px;padding-right:4px;grid-template-columns:repeat('+N+',minmax(0,1fr))';
+  $('dg-head').innerHTML=LL.map(function(p){return '<div class="lane" style="--kc:var(--kind-'+esc(p.kind)+')"><b>'+esc(p.name)+'</b>'+(p.sub?'<span>'+esc(p.sub)+'</span>':'')+'</div>'}).join('');
+  st.forEach(function(s,i){
+    if(s.phase!==lastPh){b+='<line class="phl" x1="6" x2="'+(W-6)+'" y1="'+(y+8)+'" y2="'+(y+8)+'"/><text class="ph" x="8" y="'+(y+24)+'">'+esc(s.phase)+'</text>';y+=PHROW;lastPh=s.phase}
+    var a=lane(s.from),z=lane(s.to),x1=lx(a),x2=lx(z),self=a===z,rev=x2<x1,k=s.kind||'call',L={y:y},need=Math.min(width(s.label),LABMAX),side=1,room,lines,line,lab,anchor='start',ty;
+    var mk=k==='refuse'?'d':k==='save'||k==='ok'?'s':(k==='answer'||self)?'m':'a';
+    if(self){
+      var right=W-10-(x1+44),left=x1-44-GUT;
+      if(right<need&&left>right)side=-1;
+      room=side>0?right:left;lines=wrap(s.label,Math.max(60,Math.min(LABMAX,room)));
+      L.h=Math.max(lines.length*LH,26)+20;
+      var c=y+L.h/2-1;L.ay=c;
+      line='<path class="ln" d="M'+x1+' '+(c-9)+' H'+(x1+side*34)+' V'+(c+9)+' H'+(x1+side*4)+'" marker-end="url(#ah'+mk+')"/>';
+      lab=x1+side*44;if(side<0)anchor='end';ty=c-(lines.length-1)*LH/2+4.5;
+      rev=side<0;L.x1=Math.min(x1,lab-(side<0?need:0));L.x2=Math.max(x1,lab+(side>0?need:0));
+    }else{
+      var lo=Math.min(x1,x2),hi=Math.max(x1,x2),want=Math.max(LABMAX,hi-lo-18);
+      need=Math.min(width(s.label),want);
+      var r=W-10-(lo+9),l=hi-9-GUT;
+      if(r<need&&l>r){anchor='end';lab=hi-9;room=l}else{lab=lo+9;room=r}
+      lines=wrap(s.label,Math.min(want,room));
+      L.h=lines.length*LH+34;L.ay=y+L.h-17;
+      line='<path class="ln" d="M'+(x1+(rev?-5:5))+' '+L.ay+' H'+(x2+(rev?6:-6))+'" marker-end="url(#ah'+mk+')"/>';
+      ty=L.ay-9-(lines.length-1)*LH;
+      L.x1=anchor==='end'?Math.min(lo,lab-need):lo;L.x2=anchor==='end'?hi:Math.max(hi,lab+need);
+    }
+    b+='<g class="msg k-'+k+(self&&k==='call'?' k-self':'')+(rev?' rev':'')+' t-'+esc(s.tag)+'" data-i="'+i+'" role="button" aria-label="'+esc(stepText(i)+': '+s.label)+'"><rect class="hit" x="2" y="'+y+'" width="'+(W-4)+'" height="'+(L.h-3)+'" rx="8"/><g class="lnw">'+line+'</g>'+
+      lines.map(function(t,j){return '<text class="mt" x="'+lab+'" y="'+(ty+j*LH)+'" text-anchor="'+anchor+'">'+esc(t)+'</text>'}).join('')+
+      '<circle class="bd" cx="17" cy="'+L.ay+'" r="10"/><text class="bn" x="17" y="'+(L.ay+3.8)+'">'+(i+1)+'</text></g>';
+    layout.push(L);y+=L.h;
+  });
+  var H=Math.ceil(y+10),defs=[['a'],['m'],['d'],['s']].map(function(q){return '<marker id="ah'+q+'" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path class="ah-'+q+'" d="M0 1 10 5 0 9z"/></marker>'}).join('');
+  var lanes=LL.map(function(p,i){return '<line class="ll" x1="'+lx(i)+'" y1="0" x2="'+lx(i)+'" y2="'+(H-4)+'"/>'}).join('');
+  $('dg-body').innerHTML='<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" role="group" aria-label="'+esc(R.heading||'')+'"><defs>'+defs+'</defs>'+lanes+b+'</svg>';
+}
+function mark(animate){
+  [].forEach.call($('dg-body').querySelectorAll('.msg'),function(g,i){
+    g.classList.toggle('past',i<idx);g.classList.toggle('now',i===idx);g.classList.remove('pop');
+    if(i>idx){g.setAttribute('tabindex','-1');g.setAttribute('aria-hidden','true')}else{g.setAttribute('tabindex','0');g.removeAttribute('aria-hidden')}
+    if(i===idx){g.setAttribute('aria-current','step');if(animate&&!reduced()){g.getBoundingClientRect();g.classList.add('pop')}}else g.removeAttribute('aria-current');
+  });
+}
+function follow(smooth){
+  var sc=$('dg'),L=layout[idx],o={top:0,left:0,behavior:smooth&&!reduced()?'smooth':'auto'},cw=sc.clientWidth;
+  if(idx>0)o.top=Math.max(0,L.y-(sc.clientHeight-$('dg-head').offsetHeight)*.45);
+  if(W-cw>4)o.left=Math.max(0,L.x2-L.x1>cw-24?L.x1-12:(L.x1+L.x2)/2-cw/2);
+  sc.scrollTo(o);
+}
+
+/* ---------- detail panel ---------- */
+function block(b){
+  return '<div class="blk'+(b.tag?' b-'+esc(b.tag):'')+'">'+(b.tag?tag(b.tag):'')+(b.head?'<h4>'+md(b.head)+'</h4>':'')+(b.text?'<p>'+md(b.text)+'</p>':'')+(b.quote?'<blockquote>'+esc(b.quote)+'</blockquote>':'')+
+   (b.list?'<ul>'+b.list.map(function(x){return '<li>'+md(x)+'</li>'}).join('')+'</ul>':'')+
+   (b.facts?'<dl>'+b.facts.map(function(p){return '<dt>'+md(p[0])+'</dt><dd>'+md(p[1])+'</dd>'}).join('')+'</dl>':'')+
+   (b.chips?'<div class="chipsrow">'+b.chips.map(function(c){return '<span class="pchip">'+esc(c)+'</span>'}).join('')+'</div>':'')+'</div>';
+}
+function sec(name,a){return a&&a.length?'<section class="sec"><h3>'+esc(name)+'</h3>'+a.map(block).join('')+'</section>':''}
+function renderPanel(){
+  var s=steps()[idx],p=$('panel'),old=p.querySelector('details'),open=old&&old.open,w=LL[lane(s.who||s.from)];
+  p.innerHTML='<div class="p-top"><span class="p-no">'+esc(stepText(idx))+'</span>'+tag(s.tag)+'</div><h2>'+md(s.title||'')+'</h2>'+
+   '<dl class="who"><dt>'+esc(W_.who)+'</dt><dd><b>'+esc(w.name)+'</b> <small>('+esc(kindName(w.kind))+')</small></dd>'+(s.takes?'<dt>'+esc(W_.howLong)+'</dt><dd>'+md(s.takes.text)+' '+tag(s.takes.tag)+'</dd>':'')+'</dl>'+
+   sec(W_.goesIn,s['in'])+sec(W_.does,s.does)+sec(W_.comesOut,s.out)+(s.why?'<div class="why sec"><h3>'+esc(W_.why)+'</h3><p>'+md(s.why)+'</p></div>':'')+
+   (s.hood&&s.hood.length?'<details'+(open?' open':'')+'><summary>'+esc(W_.hood)+'</summary><ul class="hood">'+s.hood.map(function(x){return '<li><code>'+esc(x.where)+'</code><span>'+(x.what?'<code>'+esc(x.what)+'</code> ':'')+md(x.note||'')+'</span></li>'}).join('')+'</ul></details>':'');
+  p.scrollTop=0;
+}
+
+/* ---------- time bar: a phase starts at its first step and ends where the next one starts ---------- */
+var segs=[];
+function buildTimebar(){
+  var t=S().time;segs=[];$('tbar').hidden=!t;if(!t)return;
+  steps().forEach(function(s,i){var l=segs[segs.length-1];if(!l||l.name!==s.phase){if(l)l.end=s.at||0;segs.push({name:s.phase,start:s.at||0,end:t.total,i:i})}});
+  $('tbar-track').innerHTML=segs.map(function(g){return '<div class="seg'+((t.waiting||[]).indexOf(g.name)>-1?' wait':'')+'" style="left:'+g.start/t.total*100+'%;width:'+Math.max(0,g.end-g.start)/t.total*100+'%"></div>'}).join('')+'<div class="head" id="head"></div>';
+  $('tbar-note').innerHTML=esc(W_.total)+' '+secs(t.total)+' '+tag(t.totalTag)+' &nbsp;'+esc(W_.split)+' '+tag(t.splitTag)+(t.note?' &nbsp;'+md(t.note):'');
+}
+function updateTimebar(){
+  var t=S().time;if(!t)return;
+  var n=0,s=steps()[idx],ab=t.splitTag==='recorded'?'':W_.about+' ';
+  segs.forEach(function(g,i){if(g.i<=idx)n=i});
+  [].forEach.call($('tbar-track').querySelectorAll('.seg'),function(e,i){e.classList.toggle('on',i===n)});
+  $('head').style.left='calc((100% - 2px) * '+Math.min(1,(s.at||0)/t.total)+')';
+  $('tbar-now').innerHTML=esc(W_.now)+': <b>'+esc(segs[n].name)+'</b>, '+esc(ab)+secs(segs[n].end-segs[n].start)+'; '+esc(W_.at)+' '+(s.at?esc(ab):'')+secs(s.at||0)+' '+esc(W_.of)+' '+secs(t.total);
+}
+
+/* ---------- player ---------- */
+function buildTicks(){var n=steps().length;$('ticks').innerHTML=steps().map(function(s,i){return '<i class="tick k-'+(s.kind||'call')+'" style="left:'+(n>1?i/(n-1)*100:0)+'%"></i>'}).join('')}
+function controls(){
+  var n=steps().length,end=idx===n-1&&!playing,w=playing?W_.pause:end?W_.replay:W_.play;
+  $('count').textContent=stepText(idx);$('nowline').textContent=(idx+1)+'. '+steps()[idx].title;
+  $('scrub').max=n-1;$('scrub').value=idx;$('scrub').setAttribute('aria-valuetext',stepText(idx));
+  $('b-prev').disabled=idx===0;$('b-next').disabled=idx===n-1;$('b-restart').disabled=idx===0;
+  $('t-play').textContent=w;$('ic-play').innerHTML=playing?'<path d="M3 2h4v12H3zM9 2h4v12H9z"/>':'<path d="M4 2v12l10-6z"/>';
+  [].forEach.call($('ticks').children,function(e,i){e.classList.toggle('cur',i===idx)});
+}
+function show(i,animate){
+  idx=Math.max(0,Math.min(steps().length-1,i));
+  mark(animate);renderPanel();controls();updateTimebar();follow(animate);
+  $('say').textContent=stepText(idx)+': '+steps()[idx].title;
+}
+function schedule(){
+  clearTimeout(timer);if(!playing)return;
+  timer=setTimeout(function(){show(idx+1,true);if(idx>=steps().length-1)stop();else schedule()},pace/(parseFloat($('speed').value)||1));
+}
+function alignPage(){
+  var r=$('dg').getBoundingClientRect(),stuck=parseInt(root.style.getPropertyValue('--stuck'),10)||120;
+  if(r.top>stuck+16||r.top<stuck-8)scrollTo({top:Math.max(0,scrollY+r.top-stuck-8),behavior:reduced()?'auto':'smooth'});
+}
+function play(){alignPage();playing=true;show(idx>=steps().length-1?0:idx,true);schedule()}
+function stop(){playing=false;clearTimeout(timer);controls()}
+function go(i,a){stop();show(i,a);if(innerWidth>900)alignPage()}
+function setScenario(k){
+  stop();cur=k;idx=0;
+  [].forEach.call($('tabs').children,function(t,i){t.setAttribute('aria-selected',i===k);t.tabIndex=i===k?0:-1});
+  if(R.scenarios.length>1)$('grid').setAttribute('aria-labelledby','tab-'+k);
+  buildDiagram();buildTicks();buildTimebar();show(0,false);
+}
+if(R.scenarios.length>1){
+  $('tabs').hidden=false;$('tabs').setAttribute('aria-label',W_.scenario);$('grid').setAttribute('role','tabpanel');
+  $('tabs').innerHTML=R.scenarios.map(function(s,i){return '<button class="tab" role="tab" type="button" id="tab-'+i+'" aria-controls="grid">'+esc(s.tab||s.id)+'</button>'}).join('');
+  [].forEach.call($('tabs').children,function(t,i){t.addEventListener('click',function(){setScenario(i)})});
+}
+
+/* ---------- events ---------- */
+$('b-play').addEventListener('click',function(){playing?stop():play()});
+$('b-next').addEventListener('click',function(){go(idx+1,true)});
+$('b-prev').addEventListener('click',function(){go(idx-1,false)});
+$('b-restart').addEventListener('click',function(){go(0,false)});
+$('scrub').addEventListener('input',function(){var v=+this.value;stop();show(v,false)});
+$('speed').addEventListener('change',schedule);
+$('dg-body').addEventListener('click',function(e){var g=e.target.closest('.msg');if(g)go(+g.getAttribute('data-i'),false)});
+$('dg').addEventListener('scroll',function(){$('dg-body').style.setProperty('--sx',this.scrollLeft+'px')},{passive:true});
+d.addEventListener('keydown',function(e){
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  var t=e.target,g=t.closest&&t.closest('.msg'),form=/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName),dir=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;
+  if(g&&(e.key===' '||e.key==='Enter')){e.preventDefault();go(+g.getAttribute('data-i'),false);return}
+  if(form)return;
+  if(dir&&t.getAttribute&&t.getAttribute('role')==='tab'){e.preventDefault();var n=R.scenarios.length,k=(cur+dir+n)%n;setScenario(k);$('tab-'+k).focus();return}
+  if(e.key===' '){if(t.tagName==='BUTTON'||t.tagName==='SUMMARY')return;e.preventDefault();playing?stop():play()}
+  else if(dir){e.preventDefault();go(idx+dir,dir>0)}
+  else if(e.key==='Home'){e.preventDefault();go(0,false)}
+});
+function redraw(){buildDiagram();mark(false);follow(false)}
+var drawnFor=0;
+function resized(){measure();var w=$('dg').clientWidth;if(w!==drawnFor){drawnFor=w;redraw()}}
+measure();setScenario(0);drawnFor=$('dg').clientWidth;
+if(window.ResizeObserver){var ro=new ResizeObserver(resized);ro.observe($('ctl'));ro.observe($('topbar'));ro.observe($('dg'))}else addEventListener('resize',resized);
+if(d.fonts&&d.fonts.ready)d.fonts.ready.then(function(){measure();redraw()});
+/* for check.mjs; harmless in the page */
+window.__replay={problems:problems,play:play,stop:stop,go:function(i){go(i,false)},scenario:setScenario,pace:function(ms){pace=ms},state:function(){return {idx:idx,playing:playing,n:steps().length,scenario:cur,scenarios:R.scenarios.length}}};
+})();
+</script>
